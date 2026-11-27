@@ -9,6 +9,8 @@
 <meta name="theme-color" content="#0f1115">
 <title>单词 · 主动回忆</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%236ea8fe'/%3E%3Ctext x='32' y='45' font-size='38' text-anchor='middle' fill='white' font-family='sans-serif'%3EA%3C/text%3E%3C/svg%3E">
+<!--__PWA__-->
+<meta name="description" content="本地优先的背单词应用：中文判分、拼写、听音辨义、FSRS 复习。">
 <style>
 :root{
   --bg:#0f1115; --card:#191d24; --card2:#222732; --line:#303744;
@@ -170,6 +172,22 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 16px;
 .rate[data-g="1"] b{color:var(--red)}
 .rate[data-g="2"] b{color:var(--yellow)}
 .rate[data-g="3"] b{color:var(--green)}
+/* 听音辨义：题目是声音，卡片上不出现单词，只给播放键和释义选项 */
+.listen-sub{color:var(--dim);font-size:calc(13px*var(--fs));text-align:center;margin-bottom:14px}
+.listen-play{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:20px 12px;
+  border:1px solid var(--blue-line);border-radius:14px;background:var(--blue-wash);color:var(--blue);
+  font-size:calc(17px*var(--fs));font-weight:500;cursor:pointer;margin-bottom:22px}
+.listen-play .ico{width:26px;height:26px}
+.listen-play:active{background:var(--card2)}
+.listen-options{width:100%;display:flex;flex-direction:column;gap:9px;margin-bottom:20px}
+.listen-opt{display:flex;align-items:center;gap:12px;width:100%;padding:13px 14px;text-align:left;
+  border:1px solid var(--line);border-radius:11px;background:var(--card2);color:var(--fg);
+  font-size:calc(14px*var(--fs));line-height:1.5;cursor:pointer}
+.listen-opt:hover{border-color:var(--blue)}
+.listen-opt:active{background:var(--blue-wash)}
+.listen-opt .no{flex:none;width:22px;height:22px;border-radius:50%;background:var(--card);
+  border:1px solid var(--line);color:var(--dim);font-size:12px;display:grid;place-items:center}
+.listen-rate{margin-top:0}
 .mode-switch{display:flex;gap:6px;margin-bottom:12px}
 .mode-switch button{flex:1;padding:7px;border:1px solid var(--line);border-radius:8px;
   background:transparent;color:var(--dim2);font-size:12px;cursor:pointer}
@@ -189,6 +207,12 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 16px;
 /* 回看 / 撤销：两个小按钮并排，各自带框，不散着摆 */
 .link-row{display:flex;gap:8px;margin-top:12px;width:100%}
 .link-row .giveup{flex:1 1 0;width:auto;min-width:0;margin-top:0}
+/* 义项分组：一词多义时逐条列出，命中的那条高亮 */
+.sense-list{display:flex;flex-direction:column;gap:5px;width:100%}
+.sense-item{display:flex;gap:8px;align-items:baseline;font-size:calc(13px*var(--fs));line-height:1.5;color:var(--dim)}
+.sense-item .idx{flex:none;color:var(--dim2);font-size:11px;min-width:16px}
+.sense-item.hit{color:var(--green);font-weight:500}
+.sense-item.hit .idx{color:var(--green)}
 /* 判定条：单独一条带底色，不跟上面的分隔线、下面的对比框糊在一起 */
 .verdict{width:100%;text-align:center;font-size:calc(var(--verdict-size)*var(--fs));font-weight:500;line-height:1.45;
   padding:8px 12px;border-radius:8px;margin:0 0 12px;background:var(--card2);color:var(--dim)}
@@ -537,8 +561,10 @@ function defaults(){
     version:1,
     settings:{ dailyNew:20, retention:0.9, accent:'en-US', autoSpeak:false,
                autoSpeakShow:true, hidePh:false, bookId:'cet4', customOn:false, dataBase:'',
-               fontScale:1, voiceSource:'auto', theme:'dark', reviewCap:0, shuffleNew:false },
-    cards:{}, customPool:[], dailyLog:{}, mistakes:[], overrides:{}, createdAt:Date.now()
+               fontScale:1, voiceSource:'auto', theme:'dark', reviewCap:0, shuffleNew:false,
+               listenMode:false, senseGroup:false },
+    cards:{}, customPool:[], dailyLog:{}, mistakes:[], overrides:{}, createdAt:Date.now(),
+    lastBackupAt:0
   };
 }
 // 本地存储和备份码都走这里，老备份缺字段也能补齐
@@ -554,6 +580,7 @@ function normalizeState(s){
   s.cards = s.cards||{}; s.customPool = s.customPool||[]; s.dailyLog = s.dailyLog||{};
   if(!Array.isArray(s.mistakes)) s.mistakes = [];
   s.overrides = s.overrides||{};
+  if(!s.lastBackupAt) s.lastBackupAt = 0;
   return s;
 }
 function load(){
@@ -607,11 +634,53 @@ function saveNow(){
 function todayKey(){
   var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 }
+function backupTimeLabel(){
+  var t = state.lastBackupAt||0;
+  if(!t) return '还没有备份过';
+  var d = new Date(t), now = new Date();
+  var sameDay = todayKey()===d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  var hh = String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  return (sameDay?'今天 ':((d.getMonth()+1)+'/'+d.getDate()+' '))+hh+' 已备份';
+}
 function todayLog(){
   var k=todayKey();
-  if(!state.dailyLog[k]) state.dailyLog[k]={neu:0,intro:0,rev:0,again:0,hard:0,good:0,plan:0};
+  if(!state.dailyLog[k]) state.dailyLog[k]={neu:0,intro:0,rev:0,again:0,hard:0,good:0,plan:0,sec:0};
   if(state.dailyLog[k].intro==null) state.dailyLog[k].intro = state.dailyLog[k].neu||0;
+  if(state.dailyLog[k].sec==null) state.dailyLog[k].sec = 0;
   return state.dailyLog[k];
+}
+// 只累计页面在前台的时间，后台不算；每 15 秒落盘一次，避免频繁写
+var activeTick = null, pendingSec = 0;
+function flushActiveSec(){
+  if(!pendingSec) return;
+  var add = pendingSec, k = todayKey();
+  pendingSec = 0;
+  try{
+    // 以磁盘上的最新状态为准，别用内存里的旧 state 覆盖刚写入的备份/导入
+    var raw = localStorage.getItem(LS), s = raw ? JSON.parse(raw) : state;
+    if(!s.dailyLog) s.dailyLog = {};
+    if(!s.dailyLog[k]) s.dailyLog[k] = {neu:0,intro:0,rev:0,again:0,hard:0,good:0,plan:0,sec:0};
+    if(s.dailyLog[k].sec==null) s.dailyLog[k].sec = 0;
+    s.dailyLog[k].sec += add;
+    localStorage.setItem(LS, JSON.stringify(s));
+    if(state.dailyLog && state.dailyLog[k]) state.dailyLog[k].sec = s.dailyLog[k].sec;
+  }catch(e){}
+}
+function startActiveTimer(){
+  if(activeTick) return;
+  function tick(){ if(document.visibilityState==='visible') pendingSec += 5; }
+  activeTick = setInterval(function(){ tick(); if(pendingSec>=15) flushActiveSec(); },5000);
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState!=='visible') flushActiveSec();
+  });
+  window.addEventListener('pagehide', flushActiveSec);
+}
+function fmtDuration(sec){
+  sec = Math.max(0, Math.round(sec||0));
+  var m = Math.floor(sec/60), s = sec%60;
+  if(m>=60) return Math.floor(m/60)+' 小时 '+(m%60)+' 分';
+  if(m>0) return m+' 分 '+s+' 秒';
+  return s+' 秒';
 }
 // 清掉今天引入但还没评分的占位卡，让新词库能立刻开始背
 function resetPendingNew(){
@@ -652,6 +721,36 @@ var bookCat = '', bookQuery = '', lookupQuery = '';
 var current = null, peekCard = null, drill = null, tab = 'general', confusionOpen = false;
 var feedback = null;   // 输入模式判分后的反馈
 var inputMode = 'cn';  // cn=写中文释义，en=拼英文单词；切换只影响当前这次输入
+var listenOpts = null; // 听音辨义：当前词的四个选项，按词缓存避免重渲染时选项跳变
+function buildListenOpts(c){
+  var right = meaningItems(c.m)[0] || c.m || '';
+  var used = {}, items = [right];
+  used[right] = 1;
+  var others = shuffle(pool().filter(function(p){
+    return cardKey(p.w)!==cardKey(c.w) && p.m;
+  }));
+  for(var i=0;i<others.length && items.length<4;i++){
+    var s = meaningItems(others[i].m)[0];
+    if(!s || used[s]) continue;
+    used[s]=1; items.push(s);
+  }
+  while(items.length<4) items.push('（请在设置里换一本词书，干扰项不足）');
+  var ans = 0;
+  var order = shuffle([0,1,2,3]);
+  var out = order.map(function(idx){ return items[idx]; });
+  ans = order.indexOf(0);
+  return { key:cardKey(c.w), items:out, answer:ans };
+}
+function listenChoice(i){
+  if(!current || feedback || !listenOpts) return;
+  var text = listenOpts.items[i];
+  var j = judge(text, current.m, current.alt);
+  feedback = { input:text, expected:current.m, mode:'cn',
+               verdict:j.verdict, score:j.score, matched:j.matched, altHit:j.alt, g:j.g };
+  if(j.g<3) recordMistake(current, text, j);
+  if(state.settings.autoSpeak) speak(current.w);
+  render();
+}
 
 function makeCard(w){
   var c = FSRS.newCard();
@@ -786,6 +885,7 @@ function next(){
   peekCard = null; drill = null;
   current = session.queue.shift() || null;
   feedback = null;
+  listenOpts = null;
   autoSpokenKey = null;
   if(!current && mistakeDrill){
     mistakeDrill = null; saveNow(); renderSheet();
@@ -968,12 +1068,15 @@ document.addEventListener('contextmenu', function(e){
 }, true);
 // 新词出现就读一遍；同一张卡重复渲染（揭晓、撤销）不再读。
 function speakOnShow(force){
-  if(!state.settings.autoSpeakShow || !current || drill || peekCard) return;
-  if(inputMode==='en' && !feedback) return;   // 拼英文时读出来等于报答案
+  if(!current || drill || peekCard) return;
+  var listening = state.settings.listenMode && !feedback;
+  if(!listening && !state.settings.autoSpeakShow) return;
+  if(inputMode==='en' && !feedback && !listening) return;   // 拼英文时读出来等于报答案
   var k = cardKey(current.w);
   if(autoSpokenKey === k && !force) return;
   autoSpokenKey = k;
-  speak(current.w, true);   // 自动朗读失败不弹提示，免得每出一词都打扰
+  // 听音辨义是题目本身，读不出时必须让用户知道；普通自动朗读保持安静
+  speak(current.w, !listening);
 }
 // 手机浏览器会拦掉没有用户手势的首次朗读：第一次碰屏幕时补读当前词。
 function primeSpeech(e){
@@ -981,7 +1084,8 @@ function primeSpeech(e){
   if(t && t.closest && t.closest('button,[data-action]')) return; // 用户自己点了按钮，不插手
   if(speechPrimed) return;
   speechPrimed = true;
-  if(!state.settings.autoSpeakShow || !current || speechStarted || peekCard || drill) return;
+  if(!state.settings.autoSpeakShow && !state.settings.listenMode) return;
+  if(!current || speechStarted || peekCard || drill) return;
   if(TTS_OK && (speechSynthesis.speaking || speechSynthesis.pending)) return;
   speakOnShow(true);
 }
@@ -1118,6 +1222,55 @@ function judgeSpell(input, word){
   return { g:g, verdict:g===3?'right':g===2?'near':'wrong',
            score:d===0?1:Math.max(0,1-d/Math.max(3,b.length)), matched:d<=2?word:'', alt:'' };
 }
+// 刷新 / 切后台后回到刚才那张卡：位置与输入草稿单独存，不混进主进度备份
+var RES_KEY = LS + '.resume', pendingResumeInput = '';
+function saveResume(){
+  if(!current || feedback || drill || peekCard) return;
+  var inp = document.getElementById('typeInput');
+  try{
+    localStorage.setItem(RES_KEY, JSON.stringify({
+      key:cardKey(current.w), input:inp?inp.value:'', mode:inputMode,
+      day:todayKey(), at:Date.now()
+    }));
+  }catch(e){}
+}
+function clearResume(){ try{ localStorage.removeItem(RES_KEY); }catch(e){} }
+function applyResume(){
+  var r;
+  try{ r = JSON.parse(localStorage.getItem(RES_KEY)||'null'); }catch(e){}
+  if(!r || !r.key || r.day!==todayKey()) return false;
+  // 主进度被清空后旧位置必须失效，否则会把用户带到一张已经不存在的卡
+  if(r.at < (state.createdAt||0)) return false;
+  for(var i=0;i<session.queue.length;i++){
+    if(cardKey(session.queue[i].w)===r.key){
+      session.queue.unshift(session.queue.splice(i,1)[0]);
+      break;
+    }
+  }
+  inputMode = r.mode==='en' ? 'en' : 'cn';
+  pendingResumeInput = r.input||'';
+  return true;
+}
+// 反馈里按义项分组列出主释义与补充义项，标出这次答到的是哪一条
+function senseGroupHTML(c, feedback){
+  var items = meaningItems(c.m).map(function(x){ return {t:x, alt:false}; });
+  var alts = (c.alt||[]).slice();
+  for(var i=0;i<alts.length;i++){
+    meaningItems(alts[i]).forEach(function(x){
+      for(var k=0;k<items.length;k++) if(items[k].t===x) return;
+      items.push({t:x, alt:true});
+    });
+  }
+  if(!items.length) return '';
+  var hit = normInput(feedback.matched||'');
+  var html = '<div class="sense-list">';
+  for(var j=0;j<items.length;j++){
+    var hitIt = hit && normInput(items[j].t)===hit;
+    html += '<div class="sense-item'+(hitIt?' hit':'')+'"><span class="idx">'+(j+1)+'.</span>'
+      + '<span>'+esc(items[j].t)+(items[j].alt?' <span style="opacity:.7">（补充义项）</span>':'')+'</span></div>';
+  }
+  return html + '</div>';
+}
 // 揭晓后的拼写复盘：只练习和提示，不改 FSRS 排期与当日统计
 function startDrill(){
   if(!current || !feedback) return;
@@ -1228,8 +1381,16 @@ function stage(){
   }
   var c = current;
   var ph = (state.settings.hidePh && !feedback) ? '' : c.p;
-  var spelling = (inputMode==='en' && !feedback);
-  var head = spelling
+  var listening = !!(state.settings.listenMode && !feedback);
+  var spelling = (inputMode==='en' && !feedback && !listening);
+  if(listening && (!listenOpts || listenOpts.key!==cardKey(c.w))) listenOpts = buildListenOpts(c);
+  var head = listening
+    ? '<div class="listen-sub">听发音，选中文意思</div>'
+      + '<button class="listen-play" data-action="speak" title="再听一遍" aria-label="再听一遍">'
+      + '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/>'
+      + '<path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>'
+      + '点这里听单词</button>'
+    : spelling
     ? '<div class="spell-sub">看中文，拼出英文</div>'
       + '<div class="spell-prompt">'+esc(meaningItems(c.m).join(' / '))+'</div>'
     : '<div class="word'+(feedback?'':' locked')+'" data-action="'+(feedback?'wordInfo':'wordLocked')
@@ -1240,6 +1401,29 @@ function stage(){
       + (feedback ? '<button class="word-info-link" data-action="wordInfo" title="查看记忆档案">档案 ›</button>' : '')
       + '</div>';
   var html = '<div class="card">' + head + '<div class="divider"></div>';
+
+  if(!feedback && listening){
+    html += '<div class="listen-options">'
+          + listenOpts.items.map(function(txt,i){
+              return '<button class="listen-opt" data-action="listenChoice" data-i="'+i+'">'
+                + '<span class="no">'+(i+1)+'</span><span>'+esc(txt)+'</span></button>';
+            }).join('')
+          + '</div>'
+          + '<div class="ratings listen-rate">'
+          + '<button class="rate" data-action="quickRate" data-g="1"><b>没听清</b><small>再看答案</small></button>'
+          + '<button class="rate" data-action="quickRate" data-g="2"><b>模糊</b><small>'+preview(2)+'</small></button>'
+          + '<button class="rate" data-action="quickRate" data-g="3"><b>听出来了</b><small>'+preview(3)+'</small></button>'
+          + '</div>'
+          + ((session.history.length || undoSnap)
+             ? '<div class="link-row">'
+               + (session.history.length ? '<button class="giveup" data-action="backWord">← 回看上一词</button>' : '')
+               + (undoSnap ? '<button class="giveup" data-action="undoRating">↶ 撤销评分</button>' : '')
+               + '</div>' : '');
+    el.innerHTML = html + '</div>';
+    el.scrollTop = 0;
+    speakOnShow();
+    return;
+  }
 
   if(!feedback){
     // 出词：写了就提交判分，没写就直接选档位
@@ -1264,7 +1448,11 @@ function stage(){
     el.scrollTop = 0;
     updateActionArea();
     var inp = document.getElementById('typeInput');
-    if(inp) inp.focus();
+    if(inp){
+      if(pendingResumeInput){ inp.value = pendingResumeInput; pendingResumeInput = ''; updateActionArea(); }
+      inp.focus();
+    }
+    saveResume();
     return;
   }
 
@@ -1274,14 +1462,16 @@ function stage(){
             : v==='right' ? '✓ 对上了' : v==='near' ? '≈ 接近'
             : v==='chosen' ? '已记：'+['','不认识','模糊','认识'][feedback.g]
             : '✗ 没对上';
-  var altLine = (c.alt && c.alt.length)
+  var altLine = (c.alt && c.alt.length && !state.settings.senseGroup)
         ? '<div class="line"><span class="k">另有</span><span class="v">'+esc(c.alt.join('、'))+'</span></div>'
         : '';
   // 判定放在最上面：手机上卡片比屏幕长，放底部要滚动才看得到对错
   html += '<div class="verdict '+(v==='chosen'?['','wrong','near','right'][feedback.g]:v)+'">'+vtext+'</div>';
   html += '<div class="compare">'
         + (feedback.input ? '<div class="line"><span class="k">'+(feedback.mode==='en'?'你拼的':'你写的')+'</span><span class="v">'+esc(feedback.input)+'</span></div>' : '')
-        + '<div class="line"><span class="k">'+(feedback.mode==='en'?'正确':'标准')+'</span><span class="v">'+esc(feedback.expected)+'</span></div>'
+        + (state.settings.senseGroup && feedback.mode!=='en'
+           ? '<div class="line"><span class="k">义项</span></div>' + senseGroupHTML(c, feedback)
+           : '<div class="line"><span class="k">'+(feedback.mode==='en'?'正确':'标准')+'</span><span class="v">'+esc(feedback.expected)+'</span></div>')
         + altLine
         + (feedback.matched && v!=='right' && v!=='chosen'
            ? '<div class="line"><span class="k">'+(v==='near'?'接近项':'最接近')+'</span><span class="v">'+esc(feedback.matched)+'</span></div>' : '')
@@ -1469,6 +1659,10 @@ function renderSheet(){
       + seg('reviewCap',[['0','不限'],['30','30'],['60','60'],['100','100']],String(s.reviewCap||0))+'</div>'
       + '<div class="row"><div><div class="label">新词乱序</div><div class="sub">关：按词频从高到低；开：每天打乱，不再总从头开始</div></div>'
       + seg('shuffleNew',[[0,'关'],[1,'开']],s.shuffleNew?1:0)+'</div>'
+      + '<div class="row"><div><div class="label">听音辨义模式</div><div class="sub">只听发音选中文，不显示单词；按 1~4 选项，答错自动记入错义词</div></div>'
+      + seg('listenMode',[[0,'关'],[1,'开']],s.listenMode?1:0)+'</div>'
+      + '<div class="row"><div><div class="label">反馈按义项分组</div><div class="sub">一词多义时分行列出各义项，并标出你答到的是哪个</div></div>'
+      + seg('senseGroup',[[0,'关'],[1,'开']],s.senseGroup?1:0)+'</div>'
       + '<div class="row"><div><div class="label">发音口音</div><div class="sub">卡片上也能直接点「美音 / 英音」切换</div></div>'
       + seg('accent',[['en-US','美音'],['en-GB','英音']],s.accent)+'</div>'
       + '<div class="row"><div><div class="label">发音音源</div>'
@@ -1488,6 +1682,7 @@ function renderSheet(){
       + '<div class="note">写出意思：<kbd>↵</kbd> 提交判分；不写：<kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> 直接选档位<br>'
       + '空格想不起来 · <kbd>←</kbd> 回看 · <kbd>Z</kbd> 撤销<br>'
       + '反馈后 <kbd>↵</kbd> 下一词 · <kbd>S</kbd> 朗读 · 长按喇叭慢速读<br>'
+      + '听音模式 <kbd>1</kbd>~<kbd>4</kbd> 选中文 · <kbd>S</kbd> 重听<br>'
       + '手机上：浏览器菜单 →「添加到主屏幕」，之后全屏打开，跟 App 一样。</div>';
   }else if(tab==='words'){
     el.innerHTML = '<div class="label" style="margin-bottom:10px">查词（全部词书）</div>'
@@ -1528,8 +1723,10 @@ function renderSheet(){
     el.innerHTML = '<div class="stat-grid">'
       + '<div class="stat"><div class="n">'+learned+'</div><div class="t">已学词数</div></div>'
       + '<div class="stat"><div class="n">'+dueNum+'</div><div class="t">待复习</div></div></div>'
+      + '<div class="sub" style="margin:-4px 0 10px" id="backupStatus">'+esc(backupTimeLabel())+'</div>'
       + '<button class="btn" data-action="export">导出备份 JSON</button>'
       + '<button class="btn" data-action="importBackup">导入备份 JSON</button>'
+      + (hasPreImport() ? '<button class="btn danger" data-action="undoImport">撤销上一次导入（回到导入前）</button>' : '')
       + '<input type="file" id="fileInput" accept="application/json,.json" style="display:none">'
       + '<div class="label" style="margin:20px 0 8px">备份码（换设备用）</div>'
       + '<div class="sub" style="margin-bottom:8px">生成后复制到备忘录或微信收藏，在新设备打开同一个页面粘贴即可恢复，不用找文件。</div>'
@@ -1883,7 +2080,9 @@ function renderStats(el){
 
     + '<div class="chart-card"><div class="chart-title">打卡日历</div>'
     + '<div class="chart-sub">近 12 周，颜色越深学得越多。</div>'
-    + heatmapHTML() + '</div>'
+    + heatmapHTML()
+    + '<div class="hm-foot" style="margin-top:10px"><span>今日用时 '+fmtDuration(todayLog().sec)+'</span>'
+    + '<span style="margin-left:auto">累计 '+fmtDuration(Object.values(state.dailyLog).reduce(function(a,l){ return a+(l.sec||0); },0))+'</span></div></div>'
 
     + '<div class="chart-card"><div class="chart-title">词汇量估计</div>'
     + '<div class="chart-sub">按已掌握词数和所选词书覆盖率推算，仅供参考。</div>'
@@ -2478,10 +2677,39 @@ function b64ToUtf8(b64){
   }
   return decodeURIComponent(escape(atob(b64)));
 }
+function markBackedUp(){
+  state.lastBackupAt = Date.now();
+  saveNow();
+  var el = document.getElementById('backupStatus');
+  if(el) el.textContent = backupTimeLabel();
+}
+// 覆盖前留一份当前进度到独立 key，导入错了还能一键退回去
+var PRE_KEY = LS + '.preimport';
+function snapBeforeImport(){
+  try{ localStorage.setItem(PRE_KEY, JSON.stringify(state)); return true; }
+  catch(e){ return false; }
+}
+function hasPreImport(){
+  try{ return !!localStorage.getItem(PRE_KEY); }catch(e){ return false; }
+}
+function undoImport(){
+  var raw;
+  try{ raw = localStorage.getItem(PRE_KEY); }catch(e){}
+  if(!raw){ toast('没有可撤销的导入'); return; }
+  try{
+    var obj = normalizeState(JSON.parse(raw));
+    if(!obj) throw new Error('快照无效');
+    state = obj;
+    try{ localStorage.removeItem(PRE_KEY); }catch(e){}
+    saveNow(); buildSession(); next(); renderSheet();
+    toast('已回到导入前的进度');
+  }catch(e){ toast('撤销失败：'+e.message); }
+}
 function makeBackupCode(){
   var ta = document.getElementById('backupCode');
   if(!ta) return;
   ta.value = 'NIXIANG1.' + utf8ToB64(JSON.stringify(state));
+  markBackedUp();
   toast('备份码已生成，复制后存到备忘录或微信收藏');
 }
 function copyBackupCode(){
@@ -2506,8 +2734,10 @@ function restoreBackupCode(){
     var obj = normalizeState(JSON.parse(b64ToUtf8(s.slice(9))));
     if(!obj) throw new Error('版本不兼容');
     if(!confirm('恢复备份？这台设备上的进度会被覆盖。')) return;
+    snapBeforeImport();
+    clearResume();
     state = obj; saveNow(); buildSession(); next(); renderSheet();
-    toast('已恢复 '+Object.keys(state.cards).length+' 个词的进度');
+    toast('已恢复 '+Object.keys(state.cards).length+' 个词，可点「撤销导入」退回');
   }catch(e){ toast('恢复失败：'+e.message); }
 }
 
@@ -2566,6 +2796,12 @@ document.addEventListener('click', function(e){
       resetPendingNew(); saveNow(); buildSession(); next(); renderSheet();
       toast(state.settings.shuffleNew?'新词已打乱':'新词按词频顺序');
     }
+    else if(name==='listenMode'){
+      state.settings.listenMode = val==='1';
+      autoSpokenKey = null; saveNow(); next(); renderSheet();
+      toast(state.settings.listenMode?'听音辨义已开：只听声音选意思':'听音辨义已关');
+    }
+    else if(name==='senseGroup') state.settings.senseGroup = val==='1';
     else if(name==='hidePh') state.settings.hidePh = val==='1';
     else if(name==='autoSpeak') state.settings.autoSpeak = val==='1';
     else if(name==='autoSpeakShow') state.settings.autoSpeakShow = val==='1';
@@ -2636,6 +2872,7 @@ document.addEventListener('click', function(e){
   else if(a==='saveMeaning') saveMeaning();
   else if(a==='resetMeaning') resetMeaning();
   else if(a==='setInputMode') setInputMode(b.dataset.mode);
+  else if(a==='listenChoice') listenChoice(parseInt(b.dataset.i,10));
   else if(a==='quickRate') quickRate(parseInt(b.dataset.g,10));
   else if(a==='submitInput') submitInput();
   else if(a==='confirm') confirmFeedback(false);
@@ -2693,6 +2930,7 @@ document.addEventListener('click', function(e){
     saveNow(); buildSession(); next(); renderSheet();
   }
   else if(a==='export'){
+    markBackedUp();
     var blob = new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
     var url = URL.createObjectURL(blob);
     var a2 = document.createElement('a');
@@ -2728,11 +2966,12 @@ document.addEventListener('click', function(e){
   else if(a==='makeBackupCode') makeBackupCode();
   else if(a==='copyBackupCode') copyBackupCode();
   else if(a==='restoreBackupCode') restoreBackupCode();
+  else if(a==='undoImport') undoImport();
   else if(a==='reset'){
     if(!confirm('清空全部进度？此操作不可撤销，建议先导出备份。')) return;
     var sets = state.settings;
     state = defaults(); state.settings = sets;
-    saveNow(); buildSession(); next(); renderSheet(); toast('进度已清空');
+    clearResume(); saveNow(); buildSession(); next(); renderSheet(); toast('进度已清空');
   }
 });
 document.addEventListener('input', function(e){
@@ -2747,7 +2986,7 @@ document.addEventListener('input', function(e){
     var inputs = document.querySelectorAll('[data-role="bookSearch"]');
     for(var i=0;i<inputs.length;i++) if(inputs[i]!==e.target) inputs[i].value = bookQuery;
   }
-  if(e.target.id==='typeInput') updateActionArea();
+  if(e.target.id==='typeInput'){ updateActionArea(); saveResume(); }
 });
 document.addEventListener('change', function(e){
   if(e.target.id!=='fileInput' || !e.target.files[0]) return;
@@ -2756,8 +2995,10 @@ document.addEventListener('change', function(e){
     try{
       var s = normalizeState(JSON.parse(r.result));
       if(!s || !s.cards) throw new Error('不是有效的备份文件');
+      snapBeforeImport();
+      clearResume();
       state = s; saveNow(); buildSession(); next(); closePanel();
-      toast('已恢复 '+Object.keys(state.cards).length+' 个词的进度');
+      toast('已恢复 '+Object.keys(state.cards).length+' 个词，可在设置里撤销');
     }catch(err){ toast('导入失败：'+err.message); }
     e.target.value='';
   };
@@ -2807,7 +3048,11 @@ document.addEventListener('keydown', function(e){
     else if(e.key==='ArrowLeft'){ e.preventDefault(); backWord(); }
     return;
   }
+  if(!feedback && state.settings.listenMode && listenOpts && /^[1-4]$/.test(e.key)){
+    e.preventDefault(); listenChoice(parseInt(e.key,10)-1); return;
+  }
   if(e.key==='Enter'){
+    if(state.settings.listenMode && !feedback && listenOpts){ e.preventDefault(); speak(current.w); return; }
     e.preventDefault(); submitInput();
   }else if(e.key==='1'||e.key==='2'||e.key==='3' || e.key===' '){
     // 输入框为空时，数字键直接当档位用；空格 = 想不起来，先揭晓答案
@@ -2855,10 +3100,12 @@ function applyTheme(){
 }
 function bootDone(status){
   if(!bookById(state.settings.bookId) && getBooks().length) state.settings.bookId='cet4';
+  startActiveTimer();
   applyTheme();
   applyFontScale();
   if('speechSynthesis' in window){ try{ speechSynthesis.getVoices(); }catch(e){} }
   buildSession();
+  applyResume();
   next();
   var boot=document.getElementById('boot');
   if(boot) boot.classList.add('hidden');

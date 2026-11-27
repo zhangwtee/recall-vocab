@@ -4,9 +4,12 @@ let html = fs.readFileSync('app-template.html', 'utf8');
 const fsrs = fs.readFileSync('fsrs.js', 'utf8');
 const words = fs.readFileSync('words.js', 'utf8');
 const loader = fs.readFileSync('loader.js', 'utf8');
+const pwa = '<link rel="manifest" href="./manifest.webmanifest">'
+          + '<link rel="apple-touch-icon" href="./icon-192.png">';
 html = html.replace('/*__FSRS__*/', () => fsrs)
            .replace('/*__WORDS__*/', () => words)
-           .replace('/*__LOADER__*/', () => loader);
+           .replace('/*__LOADER__*/', () => loader)
+           .replace('<!--__PWA__-->', () => pwa);
 fs.writeFileSync('index.html', html, 'utf8');
 
 // 词库数据单独成文件，供部署到仓库 data/ 目录

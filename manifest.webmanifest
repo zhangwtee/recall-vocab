@@ -1,0 +1,16 @@
+{
+  "name": "单词 · 主动回忆",
+  "short_name": "背单词",
+  "description": "本地优先的背单词应用，支持中文判分、拼写、听音辨义与 FSRS 复习。",
+  "lang": "zh-CN",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f1115",
+  "theme_color": "#0f1115",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

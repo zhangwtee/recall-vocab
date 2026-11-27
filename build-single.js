@@ -30,6 +30,8 @@ html = html
   .replace('/*__FSRS__*/', () => fsrs)
   .replace('/*__WORDS__*/', () => words)
   .replace('/*__LOADER__*/', () => safe(books) + '\n' + safe(examples) + '\n' + stub)
+  // 离线单文件版没有外部 manifest 和图标，去掉引用
+  .replace('<!--__PWA__-->', '')
   // 启动文案改成单文件版的说明
   .replace('正在加载词库…', '正在加载词库…')
   .replace('首次使用需联网获取，之后离线可用', '词库已内置于本文件，无需联网')
