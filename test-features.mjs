@@ -56,10 +56,28 @@ try{
   ck('未来复习量柱子存在',s.rects>=14,s.rects);
 
   console.log('\n[4] 记忆强度分布');
-  s=await ev(`(()=>{const bars=[...document.querySelectorAll('.chart-card')][1];
+  s=await ev(`(()=>{const bars=[...document.querySelectorAll('.chart-card')]
+      .find(x=>x.textContent.includes('当前记忆强度分布'));
     return {hasBars:!!bars,text:bars?.textContent.includes('0.85')}})()`);
   ck('分布图存在',s.hasBars===true);
   ck('分档标签正确',s.text===true);
+
+  console.log('\n[5] 掌握进展与持久度分布');
+  s=await ev(`(()=>{const titles=[...document.querySelectorAll('.chart-title')].map(x=>x.textContent);
+    const card=[...document.querySelectorAll('.chart-card')].find(x=>x.textContent.includes('记忆持久度分布'));
+    const rows=card?[...card.querySelectorAll('[data-set="stage"]')]:[];
+    return {hasProgress:titles.includes('我的掌握进展'),hasStage:titles.includes('记忆持久度分布'),
+      hasMomo:titles.includes('未来 30 天记忆曲线'),
+      rows:rows.length,labels:rows.map(r=>r.textContent.trim()),
+      paths:document.querySelectorAll('.chart-card path').length}})()`);
+  ck('墨墨式记忆曲线存在',s.hasMomo===true,s);
+  ck('掌握进展面积图存在',s.hasProgress===true&&s.paths>=4,s);
+  ck('持久度五档存在',s.hasStage===true&&s.rows===5,s);
+  ck('阶段名称与百分比齐全',s.labels.length===5&&s.labels.every(x=>/\d+%/.test(x)),s.labels);
+  await ev(`document.querySelector('[data-set="stage"][data-si="0"]').click()`);await sleep(150);
+  s=await ev(`({open:!document.getElementById('wordSetPanel').classList.contains('hidden'),
+    title:document.getElementById('wsTitle').textContent})`);
+  ck('阶段行可点开词单',s.open&&/初记阶段/.test(s.title),s);
 
   console.log('\n────────────────────────');console.log(`通过 ${pass} / 失败 ${fail}`);
   if(fail)process.exitCode=1;
