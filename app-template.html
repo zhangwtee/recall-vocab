@@ -140,7 +140,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 16px;
   border-radius:20px;padding:4px 9px;font-size:calc(11px*var(--fs));cursor:pointer;white-space:nowrap}
 .accent-chip:hover{color:var(--blue);border-color:var(--blue)}
 .example{margin-top:12px;color:var(--dim);font-size:calc(var(--ex-size)*var(--fs));text-align:center;line-height:1.6;max-width:100%}
-.examples{margin:12px 0}
+.examples{width:100%;margin:12px 0}
 .ex-title{flex:none;font-size:10px;line-height:1.5;color:var(--dim2);
   border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-right:1px;letter-spacing:0}
 .ex-row{background:var(--card2);border:1px solid var(--line);border-radius:10px;
@@ -455,6 +455,91 @@ kbd{background:var(--card2);border:1px solid var(--line);border-radius:4px;paddi
   .ex-row{padding:7px 10px;margin-bottom:5px}
   .phonetic{min-height:22px}
 }
+
+/* ── 微交互动效 ─────────────────────────────────────────── */
+button{position:relative;overflow:hidden}
+.ripple{position:absolute;border-radius:50%;background:currentColor;opacity:.26;
+  pointer-events:none;transform:scale(0);animation:rippleOut .5s ease-out forwards}
+@keyframes rippleOut{to{transform:scale(1);opacity:0}}
+
+/* 数字滚轮 */
+.num-wheel{display:inline-flex;align-items:center;gap:2px;background:var(--card);
+  border:1px solid var(--line);border-radius:10px;padding:3px}
+.num-wheel button{flex:none;width:30px;height:30px;border:0;border-radius:7px;
+  background:var(--card2);color:var(--dim);font-size:18px;line-height:1;cursor:pointer}
+.num-wheel button:active{background:var(--blue);color:var(--on-blue)}
+.num-wheel input{width:56px;border:0;background:transparent;color:var(--fg);
+  text-align:center;font-size:17px;font-weight:500;outline:none;-moz-appearance:textfield}
+.num-wheel input::-webkit-outer-spin-button,.num-wheel input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.num-wheel input.rolling-up{animation:rollUp .26s ease}
+.num-wheel input.rolling-down{animation:rollDown .26s ease}
+@keyframes rollUp{from{transform:translateY(8px);opacity:.35}to{transform:none;opacity:1}}
+@keyframes rollDown{from{transform:translateY(-8px);opacity:.35}to{transform:none;opacity:1}}
+.setting-wheel{display:flex;gap:8px;align-items:center;margin-top:8px}
+.setting-wheel .btn{margin:0;flex:1}
+.plan-big .num-wheel input{width:64px;font-size:26px;font-weight:500}
+.plan-big .num-wheel button{width:34px;height:34px;font-size:20px}
+
+/* 顶栏潮汐进度环 */
+.progress-pill{display:inline-flex;align-items:center;gap:6px}
+.progress-pill .tide{width:15px;height:15px;flex:none;transform:rotate(-90deg)}
+.progress-pill .tide-bg{fill:none;stroke:var(--line);stroke-width:3}
+.progress-pill .tide-fg{fill:none;stroke:var(--blue);stroke-width:3;stroke-linecap:round;
+  transition:stroke-dashoffset .45s ease;animation:tideWave 2.4s ease-in-out infinite}
+@keyframes tideWave{0%,100%{opacity:.85}50%{opacity:1}}
+
+/* 评分卵石 */
+.pebbles{display:inline-flex;gap:4px;margin-left:8px;vertical-align:middle}
+.pebbles i{width:7px;height:7px;border-radius:50%;background:var(--line);display:block;
+  transition:background .2s,transform .2s}
+.pebbles i.lit{transform:scale(1.4)}
+.pebbles i.lit.g1{background:var(--red)}
+.pebbles i.lit.g2{background:var(--yellow)}
+.pebbles i.lit.g3{background:var(--green)}
+
+/* 翻卡揭晓 */
+main{perspective:900px}
+.card.flip-in{animation:flipIn .42s cubic-bezier(.2,.7,.3,1);backface-visibility:hidden}
+@keyframes flipIn{from{transform:rotateY(-78deg) translateZ(-30px);opacity:.25}to{transform:none;opacity:1}}
+
+/* 朗读波形 + 按钮回弹 */
+.speak,.listen-play{transition:transform .12s}
+.speak:active,.listen-play:active{transform:scale(.9)}
+.speak.is-speaking{animation:speakPulse .55s ease-in-out infinite alternate}
+.listen-play.is-speaking{animation:speakPulse .7s ease-in-out infinite alternate}
+@keyframes speakPulse{from{box-shadow:0 0 0 0 var(--blue-wash)}to{box-shadow:0 0 0 6px var(--blue-wash)}}
+.is-speaking::after{content:'';position:absolute;left:50%;bottom:3px;transform:translateX(-50%);
+  width:22px;height:9px;background:linear-gradient(90deg,var(--blue) 0 2px,transparent 2px 5px,
+  var(--blue) 5px 7px,transparent 7px 10px,var(--blue) 10px 12px,transparent 12px 15px,
+  var(--blue) 15px 17px,transparent 17px 22px);animation:waveBar .6s ease-in-out infinite alternate;opacity:.9}
+@keyframes waveBar{from{transform:translateX(-50%) scaleY(.4)}to{transform:translateX(-50%) scaleY(1)}}
+.ex-speak.is-speaking::after{width:14px;bottom:0}
+
+/* 弹性搜索 */
+.search{transition:border-color .15s,transform .22s cubic-bezier(.2,1.4,.4,1),box-shadow .22s}
+.search:focus{animation:elasticIn .3s cubic-bezier(.2,1.4,.4,1)}
+@keyframes elasticIn{0%{transform:scale(1)}45%{transform:scale(1.02)}100%{transform:scale(1)}}
+
+/* 统计页签 */
+.stat-tabs{display:flex;gap:6px;margin:2px 0 14px}
+.stat-tabs button{flex:1;padding:8px 4px;border:1px solid var(--line);border-radius:9px;
+  background:var(--card);color:var(--dim);font-size:13px;cursor:pointer}
+.stat-tabs button.on{background:var(--blue);border-color:var(--blue);color:var(--on-blue);font-weight:600}
+.stat-grp-hidden{display:none}
+
+/* 主题明暗扫过 */
+.theme-sweep{position:fixed;inset:0;z-index:70;pointer-events:none;overflow:hidden}
+.theme-sweep::before,.theme-sweep::after{content:'';position:absolute;top:-10%;width:55%;height:120%;
+  left:-70%;transform:skewX(-18deg);animation:sweepGo .55s ease-in-out forwards}
+.theme-sweep::before{background:linear-gradient(90deg,transparent,var(--card2))}
+.theme-sweep::after{background:linear-gradient(90deg,transparent,var(--blue-wash));animation-delay:.06s}
+@keyframes sweepGo{to{left:130%}}
+
+@media (prefers-reduced-motion:reduce){
+  .ripple,.num-wheel input.rolling-up,.num-wheel input.rolling-down,.card.flip-in,
+  .progress-pill .tide-fg,.speak.is-speaking,.listen-play.is-speaking,.is-speaking::after,
+  .search:focus,.theme-sweep::before,.theme-sweep::after{animation:none!important}
+}
 </style>
 </head>
 <body>
@@ -462,7 +547,7 @@ kbd{background:var(--card2);border:1px solid var(--line);border-radius:4px;paddi
   <header>
     <button class="brand book-trigger" data-action="openBookPicker" title="点击切换词书"><b id="bookLabel">四级</b><span class="brand-arrow">▾</span><span class="brand-sub">主动回忆</span></button>
     <div class="spacer"></div>
-    <button class="progress-pill plan-trigger" id="pill" data-action="openPlan" title="点击设置每日新词">新词 0 / 0 <span class="pill-arrow">▾</span></button>
+    <button class="progress-pill plan-trigger" id="pill" data-action="openPlan" title="点击设置每日新词"><svg class="tide" viewBox="0 0 20 20" aria-hidden="true"><circle class="tide-bg" cx="10" cy="10" r="7"/><circle class="tide-fg" id="pillTide" cx="10" cy="10" r="7"/></svg><span id="pillText">新词 0 / 0</span><span class="pill-arrow">▾</span></button>
     <button class="icon-btn" data-action="settings" title="设置" aria-label="设置"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1h-.2a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.6v-.2a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.6 1h.2a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.6 1z"/></svg></button>
   </header>
   <div class="bar"><i id="barFill"></i></div>
@@ -508,7 +593,7 @@ kbd{background:var(--card2);border:1px solid var(--line);border-radius:4px;paddi
   <div class="bp-card">
     <div class="bp-head"><h2>今日计划</h2><p>想每天背多少个新词？随时可改</p></div>
     <div class="bp-body">
-      <div class="plan-big"><input type="number" id="planInput" min="1" max="500" value="20"><span>个新词 / 天</span></div>
+      <div class="plan-big"><div class="num-wheel"><button type="button" data-action="wheel" data-dir="-1" data-target="planInput" aria-label="减少">−</button><input type="number" id="planInput" min="1" max="500" value="20"><button type="button" data-action="wheel" data-dir="1" data-target="planInput" aria-label="增加">+</button></div><span>个新词 / 天</span></div>
       <div class="plan-quick">
         <button data-plan="10">10</button><button data-plan="20">20</button>
         <button data-plan="30">30</button><button data-plan="50">50</button>
@@ -986,6 +1071,7 @@ function closePeek(){ peekCard = null; render(); }
 // 两者都没有才提示一次，避免每次点击都弹同样的报错。
 var TTS_OK = ('speechSynthesis' in window);
 var speechStarted = false;                  // 最近一次朗读有没有真的出声
+var speakWaveTimer = null;
 var autoSpokenKey = null, speechPrimed = false;
 // 在线词典音频除了单词也能读短英文句；太长的整句不送，免得 URL 过长
 function speakableText(t){
@@ -1011,6 +1097,13 @@ function speakOnline(text, quiet){
 function speak(text, quiet, opts){
   opts = opts || {};
   if(!text) return;
+  // 朗读波形：给当前卡片上的喇叭按钮加脉动，读完自动收起
+  var sb = document.querySelector('#stage .speak, #stage .listen-play');
+  if(sb){
+    sb.classList.remove('is-speaking'); void sb.offsetWidth; sb.classList.add('is-speaking');
+    clearTimeout(speakWaveTimer);
+    speakWaveTimer = setTimeout(function(){ sb.classList.remove('is-speaking'); }, 1800);
+  }
   var source = opts.source || state.settings.voiceSource || 'auto';
   var rate = Number(opts.rate) || 0.85;
   speechStarted = false;
@@ -1427,9 +1520,7 @@ function stage(){
 
   if(!feedback){
     // 出词：写了就提交判分，没写就直接选档位
-    html += '<div class="hint">'+(spelling ? '看中文拼出英文，或直接选档位'
-                                          : '写出意思，或直接选档位')+'</div>'
-          + '<div class="mode-switch">'
+    html += '<div class="mode-switch">'
           + '<button data-action="setInputMode" data-mode="cn" class="'+(inputMode==='cn'?'on':'')+'">写中文</button>'
           + '<button data-action="setInputMode" data-mode="en" class="'+(inputMode==='en'?'on':'')+'">拼英文</button>'
           + '</div>'
@@ -1466,7 +1557,10 @@ function stage(){
         ? '<div class="line"><span class="k">另有</span><span class="v">'+esc(c.alt.join('、'))+'</span></div>'
         : '';
   // 判定放在最上面：手机上卡片比屏幕长，放底部要滚动才看得到对错
-  html += '<div class="verdict '+(v==='chosen'?['','wrong','near','right'][feedback.g]:v)+'">'+vtext+'</div>';
+  var pebbles = '<span class="pebbles">'+[1,2,3].map(function(i){
+      return '<i class="'+(feedback.g===i ? 'lit g'+i : '')+'"></i>'; }).join('')+'</span>';
+  html += '<div class="verdict '+(v==='chosen'?['','wrong','near','right'][feedback.g]:v)+'">'
+        + vtext+pebbles+'</div>';
   html += '<div class="compare">'
         + (feedback.input ? '<div class="line"><span class="k">'+(feedback.mode==='en'?'你拼的':'你写的')+'</span><span class="v">'+esc(feedback.input)+'</span></div>' : '')
         + (state.settings.senseGroup && feedback.mode!=='en'
@@ -1485,6 +1579,9 @@ function stage(){
         + (c.tip ? '<div class="note-box"><span class="nt">书中助记</span>'+esc(c.tip)+'</div>' : '')
         + (c.note ? '<div class="note-box"><span class="nt">我的助记</span>'+esc(c.note)+'</div>' : '');
   el.innerHTML = html + '</div>';
+  // 揭晓翻卡：反馈页整卡做一次 3D 翻转，减少动画偏好下由 CSS 关掉
+  var fc = document.querySelector('#stage .card');
+  if(fc) fc.classList.add('flip-in');
   // 判定在最上面，滚动位置归零才能一眼看到对错（键盘收起会带动滚动，再补一次）
   el.scrollTop = 0;
   requestAnimationFrame(function(){ el.scrollTop = 0; });
@@ -1556,10 +1653,17 @@ function header(){
   var neuPlan = Math.max(log.planNew||0, neuDone);
   var revDone = log.rev||0;
   var revLeft = pendingReviews();
-  document.getElementById('pill').textContent = '新词 '+neuDone+' / '+neuPlan;
+  var pillPct = neuPlan ? Math.min(100, neuDone/neuPlan*100) : 0;
+  document.getElementById('pillText').textContent = '新词 '+neuDone+' / '+neuPlan;
+  var tide = document.getElementById('pillTide');
+  if(tide){
+    var C = 2*Math.PI*7;                       // 半径 7 的圆周长
+    tide.setAttribute('stroke-dasharray', C.toFixed(2));
+    tide.setAttribute('stroke-dashoffset', (C*(1-pillPct/100)).toFixed(2));
+  }
   document.getElementById('pill').title = '今日新词 '+neuDone+' / '+neuPlan+' 个；另有复习 '
     +revDone+' 个（计划 '+(log.planRev||0)+' 个，还需 '+revLeft+' 个）。点开可调整每日新词。';
-  document.getElementById('barFill').style.width = (neuPlan? Math.min(100,neuDone/neuPlan*100):0)+'%';
+  document.getElementById('barFill').style.width = pillPct+'%';
   document.getElementById('statNew').textContent = '新词 '+log.neu;
   document.getElementById('statReview').textContent = '复习 '+revDone+' · 还需 '+revLeft;
   var judged = log.again+log.hard+log.good;
@@ -1648,11 +1752,13 @@ function renderSheet(){
   if(tab==='general'){
     el.innerHTML =
       '<div class="row"><div><div class="label">每日新词</div><div class="sub">每天引入的新词数，不含复习；1~500，也可点顶栏「新词进度」快速改</div></div>'
-      + '<div style="display:flex;gap:8px;align-items:center;margin-top:8px">'
-      + '<input type="number" id="setDailyNew" min="1" max="500" value="'+s.dailyNew+'" '
-      + 'style="width:90px;padding:9px 10px;text-align:center;background:var(--card);'
-      + 'border:1px solid var(--line);border-radius:9px;color:var(--fg);font-size:14px">'
-      + '<button class="btn" data-action="saveDailyNew" style="margin:0;flex:1">保存</button></div></div>'
+      + '<div class="setting-wheel">'
+      + '<div class="num-wheel">'
+      + '<button type="button" data-action="wheel" data-dir="-1" data-target="setDailyNew" aria-label="减少">−</button>'
+      + '<input type="number" id="setDailyNew" min="1" max="500" value="'+s.dailyNew+'">'
+      + '<button type="button" data-action="wheel" data-dir="1" data-target="setDailyNew" aria-label="增加">+</button>'
+      + '</div>'
+      + '<button class="btn" data-action="saveDailyNew">保存</button></div></div>'
       + '<div class="row"><div><div class="label">目标记忆率</div><div class="sub">越高复习越频繁、间隔越短</div></div>'
       + seg('retention',[['0.85','85%'],['0.9','90%'],['0.95','95%']],String(s.retention))+'</div>'
       + '<div class="row"><div><div class="label">每天最多复习</div><div class="sub">断更后积压的词分批补，不会一次压满；不限则一次排完</div></div>'
@@ -1990,6 +2096,19 @@ function barsSVG(future){
   svg += '</svg>';
   return svg;
 }
+var statTab = 'trend';   // trend=记忆曲线 / dist=分布 / check=打卡记录
+function applyStatTab(){
+  var map = {trend:['g-trend'], dist:['g-dist'], check:['g-check']};
+  var show = map[statTab]||map.trend;
+  document.querySelectorAll('#sheetBody .chart-card').forEach(function(c){
+    var hit = false;
+    for(var i=0;i<show.length;i++) if(c.classList.contains(show[i])) hit = true;
+    c.classList.toggle('stat-grp-hidden', !hit);
+  });
+  document.querySelectorAll('#sheetBody [data-stat-tab]').forEach(function(b){
+    b.classList.toggle('on', b.dataset.statTab===statTab);
+  });
+}
 function renderStats(el){
   var d = statsData();
   var now = Date.now(), DAY = 86400000;
@@ -2030,8 +2149,12 @@ function renderStats(el){
     + '<button type="button" class="stat" data-action="openWordSet" data-set="day" data-date="'+todayKey()+'"><div class="n">'+streak+'</div><div class="t">连续学习天数 · 点开今天</div></button>'
     + '</div>'
     + '<button class="btn" data-action="openConfusion">错义分析（'+((state.mistakes||[]).length)+' 条）</button>'
+    + '<div class="stat-tabs">'
+    + '<button data-stat-tab="trend" class="'+(statTab==='trend'?'on':'')+'">记忆曲线</button>'
+    + '<button data-stat-tab="dist" class="'+(statTab==='dist'?'on':'')+'">分布</button>'
+    + '<button data-stat-tab="check" class="'+(statTab==='check'?'on':'')+'">打卡记录</button></div>'
 
-    + '<div class="chart-card"><div class="chart-title">遗忘曲线</div>'
+    + '<div class="chart-card g-trend"><div class="chart-title">遗忘曲线</div>'
     + '<div class="chart-sub">'+(curveN
         ? '蓝线是 FSRS 理论曲线，绿点是你 '+curveN+' 个词此刻的位置（点越大词越多）。'
         : '蓝线是 FSRS 理论曲线；背过词后这里会叠加你的记忆点。')
@@ -2041,11 +2164,11 @@ function renderStats(el){
     + '<span><i style="background:var(--yellow)"></i>90% 参考线</span>'
     + '<span><i style="background:var(--green)"></i>你的词</span></div></div>'
 
-    + '<div class="chart-card"><div class="chart-title">未来 30 天记忆曲线</div>'
+    + '<div class="chart-card g-trend"><div class="chart-title">未来 30 天记忆曲线</div>'
     + '<div class="chart-sub">像墨墨背单词那样看遗忘趋势：按你学过的词当前稳定性推算，之后还剩多少记得。</div>'
     + momoCurveSVG() + '</div>'
 
-    + '<div class="chart-card"><div class="chart-title">当前记忆强度分布</div>'
+    + '<div class="chart-card g-dist"><div class="chart-title">当前记忆强度分布</div>'
     + '<div class="chart-sub">你学过的词此刻还记得多少。越靠右越牢。</div>'
     + d.buckets.map(function(n,i){
         return '<button type="button" class="bar-row" data-action="openWordSet" data-set="bucket" data-bi="'+i+'">'
@@ -2056,13 +2179,13 @@ function renderStats(el){
       }).join('')
     + '</div>'
 
-    + '<div class="chart-card"><div class="chart-title">我的掌握进展</div>'
+    + '<div class="chart-card g-trend"><div class="chart-title">我的掌握进展</div>'
     + '<div class="chart-sub">近 11 天累计学过的词（浅）和已进入熟识阶段的词（深）。按当前记忆状态回推。</div>'
     + progressSVG()
     + '<div class="legend"><span><i style="background:var(--blue);opacity:.55"></i>累计学过</span>'
     + '<span><i style="background:var(--blue)"></i>熟识</span></div></div>'
 
-    + '<div class="chart-card"><div class="chart-title">记忆持久度分布</div>'
+    + '<div class="chart-card g-dist"><div class="chart-title">记忆持久度分布</div>'
     + '<div class="chart-sub">按 FSRS 稳定性分档；标记「熟知」的词单列已斩。点每一行看词单。</div>'
     + STAGE_NAMES.map(function(name,i){
         var n = stageCounts[i], pct = Math.round(n/stageTotal*100);
@@ -2074,22 +2197,23 @@ function renderStats(el){
       }).join('')
     + '</div>'
 
-    + '<div class="chart-card"><div class="chart-title">未来 14 天复习量</div>'
+    + '<div class="chart-card g-trend"><div class="chart-title">未来 14 天复习量</div>'
     + '<div class="chart-sub">算法已经排好的日程，不用自己记。</div>'
     + barsSVG(d.future) + '</div>'
 
-    + '<div class="chart-card"><div class="chart-title">打卡日历</div>'
+    + '<div class="chart-card g-check"><div class="chart-title">打卡日历</div>'
     + '<div class="chart-sub">近 12 周，颜色越深学得越多。</div>'
     + heatmapHTML()
     + '<div class="hm-foot" style="margin-top:10px"><span>今日用时 '+fmtDuration(todayLog().sec)+'</span>'
     + '<span style="margin-left:auto">累计 '+fmtDuration(Object.values(state.dailyLog).reduce(function(a,l){ return a+(l.sec||0); },0))+'</span></div></div>'
 
-    + '<div class="chart-card"><div class="chart-title">词汇量估计</div>'
+    + '<div class="chart-card g-dist"><div class="chart-title">词汇量估计</div>'
     + '<div class="chart-sub">按已掌握词数和所选词书覆盖率推算，仅供参考。</div>'
     + vocabEstimateHTML() + '</div>'
 
-    + '<div class="chart-card"><div class="chart-title">最近学习记录</div>'
+    + '<div class="chart-card g-check"><div class="chart-title">最近学习记录</div>'
     + recentDaysHTML() + '</div>';
+  applyStatTab();
 }
 // 统计里的数字、柱子、曲线点和日历格子都能点开对应词单
 function collectWordSet(set, ds){
@@ -2742,7 +2866,21 @@ function restoreBackupCode(){
 }
 
 // ── 事件 ─────────────────────────────────────────────────
+// 触点涟漪：点按钮时从落点扩散一圈。空 span 不带文字，不影响按钮 textContent。
 document.addEventListener('click', function(e){
+  var rb = e.target.closest && e.target.closest('button');
+  if(rb && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+    var rr = rb.getBoundingClientRect(), rd = Math.max(rr.width, rr.height) * 2.2;
+    var rp = document.createElement('span');
+    rp.className = 'ripple';
+    rp.style.width = rp.style.height = rd+'px';
+    rp.style.left = ((e.clientX||rr.left+rr.width/2) - rr.left - rd/2)+'px';
+    rp.style.top  = ((e.clientY||rr.top+rr.height/2) - rr.top - rd/2)+'px';
+    rb.appendChild(rp);
+    setTimeout(function(){ if(rp.parentNode) rp.parentNode.removeChild(rp); }, 520);
+  }
+  var st = e.target.closest('[data-stat-tab]');
+  if(st){ statTab = st.dataset.statTab; applyStatTab(); return; }
   var planBtn = e.target.closest('[data-plan]');
   if(planBtn){
     document.getElementById('planInput').value = planBtn.dataset.plan;
@@ -2790,7 +2928,15 @@ document.addEventListener('click', function(e){
     else if(name==='accent') state.settings.accent = val;
     else if(name==='voiceSource') state.settings.voiceSource = val;
     else if(name==='fontScale'){ state.settings.fontScale = parseFloat(val); applyFontScale(); }
-    else if(name==='theme'){ state.settings.theme = val; applyTheme(); saveNow(); renderSheet(); }
+    else if(name==='theme'){
+      state.settings.theme = val; applyTheme();
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+        var sw = document.createElement('div'); sw.className='theme-sweep';
+        document.body.appendChild(sw);
+        setTimeout(function(){ if(sw.parentNode) sw.parentNode.removeChild(sw); }, 700);
+      }
+      saveNow(); renderSheet();
+    }
     else if(name==='shuffleNew'){
       state.settings.shuffleNew = val==='1';
       resetPendingNew(); saveNow(); buildSession(); next(); renderSheet();
@@ -2856,6 +3002,10 @@ document.addEventListener('click', function(e){
   }
   else if(a==='speakText' && b.dataset.text){
     if(speakLongFired){ speakLongFired=false; return; }
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      b.classList.add('is-speaking');
+      setTimeout(function(){ b.classList.remove('is-speaking'); }, 1800);
+    }
     speak(b.dataset.text);
   }
   else if(a==='wordInfo' || a==='wordLocked') openWordInfo();
@@ -2873,6 +3023,20 @@ document.addEventListener('click', function(e){
   else if(a==='resetMeaning') resetMeaning();
   else if(a==='setInputMode') setInputMode(b.dataset.mode);
   else if(a==='listenChoice') listenChoice(parseInt(b.dataset.i,10));
+  else if(a==='wheel'){
+    var target = document.getElementById(b.dataset.target);
+    if(!target) return;
+    var dir = parseInt(b.dataset.dir,10)||1;
+    var step = b.dataset.target==='planInput' ? 10 : 10;
+    var nv = (parseInt(target.value,10)||0) + dir*step;
+    nv = Math.max(1, Math.min(500, nv));
+    target.value = nv;
+    // 数字滚动动效：换 class 前先移除，强制重排让动画能重复触发
+    target.classList.remove('rolling-up','rolling-down');
+    void target.offsetWidth;
+    target.classList.add(dir>0 ? 'rolling-up' : 'rolling-down');
+    if(b.dataset.target==='planInput') syncQuick();
+  }
   else if(a==='quickRate') quickRate(parseInt(b.dataset.g,10));
   else if(a==='submitInput') submitInput();
   else if(a==='confirm') confirmFeedback(false);
