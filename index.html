@@ -2206,10 +2206,11 @@ function renderSheet(){
       + (hasPreImport() ? '<button class="btn danger" data-action="undoImport">撤销上一次导入（回到导入前）</button>' : '')
       + '<input type="file" id="fileInput" accept="application/json,.json" style="display:none">'
       + '<div class="label" style="margin:20px 0 8px">备份码（换设备用）</div>'
-      + '<div class="sub" style="margin-bottom:8px">生成后复制到备忘录或微信收藏，在新设备打开同一个页面粘贴即可恢复，不用找文件。</div>'
+      + '<div class="sub" style="margin-bottom:8px">生成后复制到微信收藏或备忘录，换设备时在同一个页面粘贴即可恢复。存聊天里最好找，不用翻文件。</div>'
       + '<button class="btn" data-action="makeBackupCode">生成备份码</button>'
       + '<textarea class="code-box" id="backupCode" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="点上面生成，再点复制"></textarea>'
       + '<button class="btn" data-action="copyBackupCode">复制备份码</button>'
+      + '<button class="btn" data-action="shareBackupFile" style="opacity:.75">备份文件（存网盘兜底用）</button>'
       + '<textarea class="code-box" id="restoreCode" placeholder="在这里粘贴备份码"></textarea>'
       + '<button class="btn" data-action="restoreBackupCode">从备份码恢复</button>'
       + '<button class="btn danger" data-action="reset" style="margin-top:20px">清空全部进度</button>'
@@ -3175,6 +3176,40 @@ function b64ToUtf8(b64){
   }
   return decodeURIComponent(escape(atob(b64)));
 }
+// 紧凑备份：卡片只存单词+进度字段，释义/例句恢复时从词库重建，体积约为旧版的 1/5。
+// 索引按 FSRS.newCard 字段顺序固定，避免每张卡重复字段名。
+var PACK_FIELDS = ['state','stability','difficulty','dueAt','lastReview','reps','lapses'];
+function packCards(){
+  var out = [];
+  for(var k in state.cards){
+    var c = state.cards[k];
+    if(!c || c.enabled===false) continue;
+    // 未评分的新卡 state='new'、reps=0、dueAt=0，骨子里是词池里的词，丢了会自动重建。
+    // 撤销评分后的卡 state 回到 new 但 reps 可能仍为 0，用 note 判断用户是否动过。
+    if(c.state==='new' && !(c.reps>0) && !(c.dueAt>0) && !c.familiar && !c.note) continue;
+    var row = [c.w];
+    for(var i=0;i<PACK_FIELDS.length;i++) row.push(c[PACK_FIELDS[i]]||0);
+    if(c.familiar) row.push(1); else row.push(0);
+    out.push(row);
+  }
+  return out;
+}
+function unpackCards(rows){
+  // 按单词从当前词库取回释义/例句；自定义词也可从 customPool 找。
+  var dict = {};
+  var b = bookById(state.settings.bookId), words = (b ? b.words : WORDS).concat(state.customPool||[]);
+  for(var i=0;i<words.length;i++) dict[cardKey(words[i].w)] = words[i];
+  var cards = {};
+  for(var j=0;j<rows.length;j++){
+    var r = rows[j], w = r[0], src = dict[cardKey(w)] || {w:w};
+    var c = makeCard(src);
+    for(var f=0;f<PACK_FIELDS.length;f++) c[PACK_FIELDS[f]] = r[f+1]||0;
+    c.familiar = !!r[PACK_FIELDS.length+1];
+    c.enabled = true;
+    cards[cardKey(w)] = c;
+  }
+  return cards;
+}
 function markBackedUp(){
   state.lastBackupAt = Date.now();
   saveNow();
@@ -3206,41 +3241,86 @@ function undoImport(){
 function makeBackupCode(){
   var ta = document.getElementById('backupCode');
   if(!ta) return;
-  ta.value = 'NIXIANG1.' + utf8ToB64(JSON.stringify(state));
+  var packed = { v:2, s:state.settings, cp:state.customPool, d:state.dailyLog,
+                 m:state.mistakes, o:state.overrides, t:state.createdAt,
+                 b:state.lastBackupAt, c:packCards() };
+  ta.value = 'NIXIANG2.' + utf8ToB64(JSON.stringify(packed));
   markBackedUp();
-  toast('备份码已生成，复制后存到备忘录或微信收藏');
+  toast('备份码已生成（'+(ta.value.length/1024).toFixed(0)+'KB），复制后存到微信收藏或备忘录');
 }
 function copyBackupCode(){
   var ta = document.getElementById('backupCode');
   if(!ta || !ta.value){ toast('先生成备份码'); return; }
   var code = ta.value;
-  // 文本框必须可编辑，手机浏览器才会弹出「复制」菜单；readonly 的框长按常常没反应。
+  var mobile = /Mobi|Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');
+
+  // file:// 不是安全上下文，clipboard API 在这里不可用或静默假成功。
+  // execCommand('copy') 不要求安全上下文，且必须在点击的同步调用栈里执行。
+  // 直接操作页面上可见、可编辑的文本框（iOS 上 select() 才有效）。
   ta.focus(); ta.select(); ta.setSelectionRange(0, code.length);
-  var mobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '');
-  function fallback(){
-    // 手机上系统分享比剪贴板可靠，能把备份码直接送进备忘录或微信收藏。
-    if(mobile && navigator.share){
-      navigator.share({title:'背单词备份码', text:code}).catch(function(){
-        toast('分享已取消 · 文本已全选，长按文本框点「复制」', 4200);
-      });
-      return;
-    }
-    toast(mobile ? '文本已全选，长按文本框点「复制」' : '文本已全选，按 Ctrl+C 复制', 4200);
+  var copied = false;
+  try{ copied = document.execCommand('copy'); }catch(e){}
+  if(copied){ toast('已复制，粘贴到备忘录或微信收藏保存'); return; }
+
+  // execCommand 被浏览器禁用时，弹系统分享面板，点系统里的「拷贝」也能进剪贴板。
+  if(mobile && navigator.share){
+    navigator.share({title:'背单词备份码', text:code}).catch(function(){ manualCopyHint(ta); });
+    return;
   }
-  // 只有 clipboard.writeText 成功才算真的写进剪贴板；execCommand 的 true 不可信。
-  if(navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(code).then(
-      function(){ toast('已复制，粘贴到备忘录或微信收藏保存'); },
-      fallback);
-  }else fallback();
+  // 在线版 https 下 clipboard API 才可靠，留作在线版的路径。
+  if(navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext){
+    navigator.clipboard.writeText(code).then(function(){
+      toast('已复制，粘贴到备忘录或微信收藏保存');
+    }).catch(function(){ manualCopyHint(ta); });
+    return;
+  }
+  manualCopyHint(ta);
+}
+function manualCopyHint(ta){
+  // 文本框可编辑 + 全选，手机长按才能弹出系统「复制」菜单。
+  ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length);
+  toast('自动复制不可用 · 文本已全选，长按文本框点「复制」', 5000);
+}
+function shareBackupFile(){
+  var name = 'memo-backup-'+todayKey()+'.json';
+  var text = JSON.stringify(state, null, 2);
+  var blob = new Blob([text],{type:'application/json'});
+  var file = new File([blob], name, {type:'application/json'});
+  markBackedUp();
+  // 系统分享能把文件直接发到微信/备忘录/网盘，不经过剪贴板，手机上最可靠。
+  if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+    navigator.share({files:[file], title:'背单词进度备份'}).catch(function(){});
+    return;
+  }
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href=url; a.download=name;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); },1000);
+  toast('备份文件已下载，可在文件管理器找到');
 }
 function restoreBackupCode(){
   var ta = document.getElementById('restoreCode');
   var s = ta ? ta.value.replace(/\s+/g,'') : '';
   if(!s){ toast('先粘贴备份码'); return; }
-  if(s.slice(0,9)!=='NIXIANG1.'){ toast('不是有效的备份码'); return; }
+  var isNew = s.slice(0,9)==='NIXIANG2.', isOld = s.slice(0,9)==='NIXIANG1.';
+  if(!isNew && !isOld){ toast('不是有效的备份码'); return; }
   try{
-    var obj = normalizeState(JSON.parse(b64ToUtf8(s.slice(9))));
+    var raw = JSON.parse(b64ToUtf8(s.slice(9))), obj;
+    if(isOld){
+      obj = normalizeState(raw);
+    }else{
+      // 新格式：词条从词库重建，进度原样还原
+      if(raw.v!==2) throw new Error('版本不兼容');
+      obj = defaults();
+      obj.settings = Object.assign(obj.settings, raw.s||{});
+      obj.customPool = raw.cp||[]; obj.dailyLog = raw.d||{};
+      obj.mistakes = raw.m||[]; obj.overrides = raw.o||{};
+      obj.createdAt = raw.t||Date.now(); obj.lastBackupAt = raw.b||0;
+      state = obj;                        // unpackCards 需要当前词书与自定义词库
+      obj.cards = unpackCards(raw.c||[]);
+      obj = normalizeState(obj);
+    }
     if(!obj) throw new Error('版本不兼容');
     if(!confirm('恢复备份？这台设备上的进度会被覆盖。')) return;
     snapBeforeImport();
@@ -3514,6 +3594,7 @@ document.addEventListener('click', function(e){
   else if(a==='importBackup'){ document.getElementById('fileInput').click(); }
   else if(a==='makeBackupCode') makeBackupCode();
   else if(a==='copyBackupCode') copyBackupCode();
+  else if(a==='shareBackupFile') shareBackupFile();
   else if(a==='restoreBackupCode') restoreBackupCode();
   else if(a==='undoImport') undoImport();
   else if(a==='reset'){

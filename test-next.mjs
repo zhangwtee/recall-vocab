@@ -71,12 +71,13 @@ try{
   await ev(`document.querySelector('.tab[data-tab="data"]').click()`);await sleep(160);
   await ev(`document.querySelector('[data-action="makeBackupCode"]').click()`);await sleep(140);
   s=await ev(`document.getElementById('backupCode').value.slice(0,9)`);
-  ck('生成带版本头的备份码',s==='NIXIANG1.',s);
+  ck('生成带版本头的备份码',s==='NIXIANG2.',s);
   s=await ev(`(function(){var v=document.getElementById('backupCode').value;
     var bin=atob(v.slice(9)),b=new Uint8Array(bin.length);
     for(var i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);
-    return JSON.parse(new TextDecoder().decode(b)).cards.zetaalpha.m})()`);
-  ck('备份码含中文且可解码',s==='n.错误的原释义',s);
+    var o=JSON.parse(new TextDecoder().decode(b));
+    return {compact:!!o.c&&!!o.s&&o.cards===undefined,custom:o.cp.length}})()`);
+  ck('备份码是紧凑格式且保留自定义词',s.compact===true&&s.custom===1,s);
   console.log('   ... 清空内存中的卡片');
   await ev(`(function(){var s=JSON.parse(localStorage.getItem('${LS}'));s.cards={};
     localStorage.setItem('${LS}',JSON.stringify(s));return 1})()`);
@@ -84,8 +85,9 @@ try{
   await ev(`document.getElementById('restoreCode').value=document.getElementById('backupCode').value;
     document.querySelector('[data-action="restoreBackupCode"]').click();1`);await sleep(220);
   console.log('   ... 检查恢复结果');
-  s=await ev(`Object.prototype.hasOwnProperty.call(JSON.parse(localStorage.getItem('${LS}')).cards,'zetaalpha')`);
-  ck('粘贴备份码恢复卡片',s===true,s);
+  s=await ev(`(function(){var d=JSON.parse(localStorage.getItem('${LS}'));
+    return d.customPool.some(function(w){return w.w==='zetaalpha'})})()`);
+  ck('粘贴备份码恢复自定义词',s===true,s);
   await ev(`document.getElementById('restoreCode').value='not-a-code';
     document.querySelector('[data-action="restoreBackupCode"]').click()`);await sleep(120);
   s=await ev(`document.getElementById('toast').textContent`);
