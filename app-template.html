@@ -324,7 +324,7 @@ textarea{width:100%;min-height:130px;background:var(--card);color:var(--fg);bord
 .code-box{width:100%;min-height:72px;margin:8px 0;padding:10px 12px;background:var(--card2);
   border:1px solid var(--line);border-radius:9px;color:var(--fg);font-size:12px;
   font-family:ui-monospace,monospace;line-height:1.5;resize:vertical;word-break:break-all;
-  -webkit-user-select:text;user-select:text}
+  -webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 .wc-close{width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;
   background:var(--card2);color:var(--fg);cursor:pointer;font-size:13px}
 .chart-card{background:var(--card);border:1px solid var(--line);border-radius:12px;
@@ -1848,7 +1848,7 @@ function renderSheet(){
       + '<div class="label" style="margin:20px 0 8px">备份码（换设备用）</div>'
       + '<div class="sub" style="margin-bottom:8px">生成后复制到备忘录或微信收藏，在新设备打开同一个页面粘贴即可恢复，不用找文件。</div>'
       + '<button class="btn" data-action="makeBackupCode">生成备份码</button>'
-      + '<textarea class="code-box" id="backupCode" readonly placeholder="点上面生成，再点复制"></textarea>'
+      + '<textarea class="code-box" id="backupCode" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="点上面生成，再点复制"></textarea>'
       + '<button class="btn" data-action="copyBackupCode">复制备份码</button>'
       + '<textarea class="code-box" id="restoreCode" placeholder="在这里粘贴备份码"></textarea>'
       + '<button class="btn" data-action="restoreBackupCode">从备份码恢复</button>'
@@ -2853,17 +2853,26 @@ function makeBackupCode(){
 function copyBackupCode(){
   var ta = document.getElementById('backupCode');
   if(!ta || !ta.value){ toast('先生成备份码'); return; }
-  // 先把全文选中，无论复制成功与否，用户都能长按 → 复制兜底
-  ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length);
-  // navigator.clipboard.writeText 的 Promise 成功是唯一可信的「已复制」信号。
-  // execCommand('copy') 在手机上常返回 true 却没写进剪贴板，不再拿它报成功。
-  if(navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(ta.value).then(
-      function(){ toast('已复制，粘贴到备忘录或微信收藏保存'); },
-      function(){ toast('自动复制失败 · 文本已全选，长按文本框点「复制」', 4200); });
-  }else{
-    toast('这个浏览器不支持自动复制 · 文本已全选，长按文本框点「复制」', 4200);
+  var code = ta.value;
+  // 文本框必须可编辑，手机浏览器才会弹出「复制」菜单；readonly 的框长按常常没反应。
+  ta.focus(); ta.select(); ta.setSelectionRange(0, code.length);
+  var mobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '');
+  function fallback(){
+    // 手机上系统分享比剪贴板可靠，能把备份码直接送进备忘录或微信收藏。
+    if(mobile && navigator.share){
+      navigator.share({title:'背单词备份码', text:code}).catch(function(){
+        toast('分享已取消 · 文本已全选，长按文本框点「复制」', 4200);
+      });
+      return;
+    }
+    toast(mobile ? '文本已全选，长按文本框点「复制」' : '文本已全选，按 Ctrl+C 复制', 4200);
   }
+  // 只有 clipboard.writeText 成功才算真的写进剪贴板；execCommand 的 true 不可信。
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(code).then(
+      function(){ toast('已复制，粘贴到备忘录或微信收藏保存'); },
+      fallback);
+  }else fallback();
 }
 function restoreBackupCode(){
   var ta = document.getElementById('restoreCode');

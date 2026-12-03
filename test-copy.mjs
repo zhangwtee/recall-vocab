@@ -13,6 +13,8 @@ try{
   ws=new WebSocket(u);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j});ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&p.has(m.id)){p.get(m.id)(m.result);p.delete(m.id)}};
   await cmd('Runtime.enable');await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:2,mobile:true});
   await ev(`localStorage.clear()`);await cmd('Page.reload');await sleep(2200);
+  // 模拟手机浏览器，先关掉系统分享以覆盖长按复制兜底分支
+  await ev(`Object.defineProperty(navigator,'userAgent',{value:'Mozilla/5.0 (Linux; Android 13) Mobile Safari/537.36',configurable:true});Object.defineProperty(navigator,'share',{value:undefined,configurable:true})`);
 
   // 打开数据页并生成备份码
   await ev(`document.querySelector('[data-action="settings"]').click()`);await sleep(180);
@@ -45,9 +47,17 @@ try{
   ck('提示长按复制',/长按/.test(t),t);
   ck('没有谎报已复制',!/已复制/.test(t),t);
 
-  console.log('\n[4] 失败时文本已全选，便于手动复制');
-  const sel=await ev(`(function(){var ta=document.getElementById('backupCode');return {start:ta.selectionStart,end:ta.selectionEnd,len:ta.value.length}})()`);
+  console.log('\n[4] 失败时文本已全选，且文本框可编辑');
+  const sel=await ev(`(function(){var ta=document.getElementById('backupCode');return {start:ta.selectionStart,end:ta.selectionEnd,len:ta.value.length,readonly:ta.readOnly}})()`);
   ck('文本框内容被全选',sel.start===0&&sel.end===sel.len,sel);
+  ck('文本框不是 readonly，长按能弹出复制菜单',sel.readonly===false,sel);
+
+  console.log('\n[5] 手机端有系统分享时直接导出备份码');
+  await ev(`Object.defineProperty(navigator,'share',{value:function(o){window.__shared=o;return Promise.resolve()},configurable:true})`);
+  await ev(`document.querySelector('[data-action="copyBackupCode"]').click()`);await sleep(250);
+  const shared=await ev(`window.__shared`);
+  ck('调用系统分享',!!shared,shared);
+  ck('分享内容是完整备份码',typeof shared?.text==='string'&&shared.text.startsWith('NIXIANG1.'),shared);
 
   console.log('\n────────────────────────');console.log(`通过 ${pass} / 失败 ${fail}`);
   if(fail) process.exitCode=1;
