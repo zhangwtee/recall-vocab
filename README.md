@@ -67,7 +67,6 @@ node build-single.js   # 生成完全离线的单文件版 memo.html
 - `raw/official-cet4.txt` / `raw/official-cet6.txt` — 官方词形表（供构建复用，随仓库提交）
 - `raw/sense-extra.json` — 人工补充的常见义项，词典漏收时使用（随仓库提交）
 - `audit-data.js` — 词库数据结构体检（可重复运行，不改动数据）
-- `audit-meaning.js` — 释义溯源审计：核对主释义是否来自可信来源、哨兵词是否正确、有无占位或噪声
 - `test-*.mjs` — 端到端测试（Edge 无头浏览器 + CDP），其中 `test-meaning-e2e.mjs` 验证词库释义与卡片显示、判分一致，`test-official.mjs` 验证官方词书可选、可出题，`test-single.mjs` 在断网（拦截全部域名解析）下验证单文件版可用且进度能存，`test-tts.mjs` 验证系统语音不出声时退回在线音频、失败提示只弹一次，`test-layout.mjs` 在 360/390/414 三种手机宽度下验证标签不折行、判定条与对比框不粘连、两个操作按钮之间留有间隙且同高、操作栏不压住底部统计，`test-improve.mjs` 验证撤销误判、手动复习、临时减量与熟知标记、拼写模式，`test-autospeak.mjs` 验证出词自动朗读、设置开关、失败静默与首次手势补读，`test-revisit.mjs` 验证回看上一词、错义记录与分析、揭晓后拼写复盘，`test-ui.mjs` 验证例句标签位置、日历点格子看日期、遗忘曲线用真实数据定位
 
 ## 官方四六级大纲词（2016 修订版）

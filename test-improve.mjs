@@ -79,6 +79,19 @@ try {
   ck('撤销后回到同一张词', (await ev(`document.querySelector('.word').textContent`)) === wordBefore);
   ck('撤销入口已收起', !(await ev(`document.querySelector('[data-action="undoRating"]')`)));
 
+  // ── 撤销后单词不能重复出现 ──────────────────────────────
+  await fresh();
+  const firstWord = await ev(`document.querySelector('.word').textContent`);
+  await click('[data-action="quickRate"][data-g="1"]');
+  await click('[data-action="confirm"]');
+  await click('[data-action="undoRating"]');
+  ck('撤销回到原词', (await ev(`document.querySelector('.word').textContent`)) === firstWord);
+  // 重新评分（选「认识」避免立即重练回插队列），下一词应是下一个词而非同一张
+  await click('[data-action="quickRate"][data-g="3"]');
+  await click('[data-action="confirm"]');
+  const nextWord = await ev(`document.querySelector('.word').textContent`);
+  ck('撤销后下一词不是同一张', nextWord !== firstWord, { firstWord, nextWord });
+
   // ── 手动复习 ───────────────────────────────────────────
   await fresh();
   await ev(`(()=>{var s=JSON.parse(localStorage.getItem('nixiang.memo.v1'));var ks=Object.keys(s.cards);
