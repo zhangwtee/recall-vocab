@@ -74,7 +74,7 @@ try {
         speak:function(u){ if(fail || sessionStorage.getItem('__blockFirst')==='1') return;
           window.__speakLog.push(String(u.text));
           setTimeout(function(){ if(u.onstart) u.onstart(); },0); },
-        getVoices:function(){ return []; }, speaking:false, pending:false
+        getVoices:function(){ return [{lang:'en-US'}]; }, speaking:false, pending:false
       }});
       window.Audio=function(u){ window.__audioLog.push(String(u));
         this.play=function(){ return fail ? Promise.reject(new Error('blocked')) : Promise.resolve(); }; };

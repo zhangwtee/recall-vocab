@@ -1499,6 +1499,16 @@ function speakOnline(text, quiet){
     return true;
   }catch(e){ return false; }
 }
+// 本机没装英文语音包时，中文引擎硬读英文会吞掉词首爆破音（planet 读成 lanet）。
+// 自动音源下先探测英文语音，没有就直接用在线真人音频，保证发音准确。
+function hasEnVoice(){
+  if(!TTS_OK) return false;
+  try{
+    var vs = speechSynthesis.getVoices()||[];
+    for(var i=0;i<vs.length;i++){ if(/^en[-_]/i.test(vs[i].lang||'')) return true; }
+  }catch(e){}
+  return false;
+}
 function speak(text, quiet, opts){
   opts = opts || {};
   if(!text) return;
@@ -1512,7 +1522,9 @@ function speak(text, quiet, opts){
   var source = opts.source || state.settings.voiceSource || 'auto';
   var rate = Number(opts.rate) || 0.85;
   speechStarted = false;
-  if(TTS_OK && source!=='online'){
+  // 自动音源 + 无英文语音包 → 跳过本机引擎，直接走在线音频
+  var useSystem = TTS_OK && source!=='online' && !(source==='auto' && !hasEnVoice());
+  if(useSystem){
     try{
       speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(text);

@@ -74,12 +74,14 @@ try {
       window.__audioUrls.push(u);
       this.play = function(){ return Promise.resolve(); };
     };
-    window.speechSynthesis = {
+    // speechSynthesis 是只读 getter，直接赋值不会生效，必须用 defineProperty 覆盖，
+    // 才能真正模拟「本机没有任何语音包」的场景。
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: {
       cancel: function(){},
-      speak: function(){ /* 故意不触发 onstart：模拟没装英文语音 */ },
+      speak: function(){ /* 无语音包，本机引擎不会出声 */ },
       getVoices: function(){ return []; },
       speaking: false, pending: false
-    };
+    }});
     // 应用的 toast 直接写 #toast 的 textContent，给这个元素加个计数钩子
     var el = document.getElementById('toast');
     var v = el.textContent;
@@ -96,9 +98,12 @@ try {
     return lines[0]||'';
   })()`);
 
-  // 1. 点单词喇叭：系统语音不出声 → 1.2s 后退到在线音频
+  // 1. 点单词喇叭：本机没有英文语音包 → 立即走在线音频，不等本机引擎的 1.2s 降级
   await ev(`document.querySelector('[data-action="speak"]').click()`);
-  await sleep(1800);
+  await sleep(250);
+  const quick = await ev(`window.__audioUrls.slice()`);
+  ck('无英文语音包时跳过本机引擎直接走在线（250ms 内）', quick.length === 1, quick);
+  await sleep(1500);
   const urls = await ev(`window.__audioUrls.slice()`);
   ck('系统语音不出声时退回在线音频', urls.length === 1, urls);
   ck('音频地址指向有道词典', /dict\.youdao\.com\/dictvoice/.test(urls[0] || ''), urls[0]);
