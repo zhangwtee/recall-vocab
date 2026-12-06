@@ -614,12 +614,13 @@ main{perspective:900px}
       <div class="plan-extra">
         <button data-action="reviewLearned" data-days="1">复习昨天学的</button>
         <button data-action="reviewLearned" data-days="3">复习近 3 天</button>
+        <button id="reviewPrevBook" data-action="reviewPrevBook">复习上一本词书</button>
       </div>
       <div class="plan-extra">
         <button data-action="cutToday" data-n="10">今天少背 10 个</button>
         <button data-action="resetToday">恢复今日计划</button>
       </div>
-      <div class="note" style="margin:12px 0 0">改大：今天立刻多引入新词。改小：今天已引入的不撤回，明天起按新数量走。<br>复习按钮把那几天学过的词插到队列最前面，再评一次后会按新的反馈重新排期。</div>
+      <div class="note" style="margin:12px 0 0">改大：今天立刻多引入新词。改小：今天已引入的不撤回，明天起按新数量走。<br>复习按钮把那几天学过的词插到队列最前面；「复习上一本」不受到期时间限制，一批 50 个，点完还能继续点。再评一次后会按新的反馈重新排期。</div>
     </div>
     <div class="bp-foot"><button data-action="savePlan" class="plan-save">保存并更新今日队列</button></div>
   </div>
@@ -654,7 +655,7 @@ function defaults(){
                autoSpeakShow:true, hidePh:false, bookId:'cet4', customOn:false, dataBase:'',
                fontScale:1, voiceSource:'auto', theme:'dark', reviewCap:0, shuffleNew:false,
                listenMode:false, senseGroup:false },
-    cards:{}, customPool:[], dailyLog:{}, mistakes:[], overrides:{}, createdAt:Date.now(),
+    cards:{}, customPool:[], prevBookId:'', dailyLog:{}, mistakes:[], overrides:{}, createdAt:Date.now(),
     lastBackupAt:0
   };
 }
@@ -668,7 +669,8 @@ function normalizeState(s){
     s.settings.customOn = s.settings.poolMode!=='builtin';
     delete s.settings.poolMode;
   }
-  s.cards = s.cards||{}; s.customPool = s.customPool||[]; s.dailyLog = s.dailyLog||{};
+  s.cards = s.cards||{}; s.customPool = s.customPool||[]; s.prevBookId = s.prevBookId||'';
+  s.dailyLog = s.dailyLog||{};
   if(!Array.isArray(s.mistakes)) s.mistakes = [];
   s.overrides = s.overrides||{};
   if(!s.lastBackupAt) s.lastBackupAt = 0;
@@ -796,8 +798,8 @@ function pool(){
   }
   return out;
 }
-function bookName(){
-  var b = bookById(state.settings.bookId);
+function bookName(id){
+  var b = bookById(id||state.settings.bookId);
   return b ? b.name : '四级';
 }
 function shuffle(a){
@@ -902,7 +904,9 @@ function buildSession(){
   // 否则已学的词被排到未来，分母会越背越小（看着像漏背了）。
   if(!log.plan){
     log.plan = session.queue.length + (log.neu||0)+(log.rev||0);
-    log.planNew = news.length; log.planRev = due.length;
+    // 分母按当天生效的上限记，不按实际引入数。词池快背完或之前改过小值时，
+    // 用 news.length 会让「设 200 显示 100 甚至 0」，和用户看到的设置对不上。
+    log.planNew = cap; log.planRev = due.length;
   }
   log.plan = Math.max(log.plan||0, (log.neu||0)+(log.rev||0));
   session.total = log.plan;
@@ -941,6 +945,40 @@ function reviewLearned(days){
   document.getElementById('planPanel').classList.add('hidden');
   header();
   toast('已把 '+picked.length+' 个词插到最前面复习');
+}
+// 换书后手动复习上一本：不受 FSRS 到期时间限制，一批最多 50 个，再点取下一批
+function reviewPrevBook(){
+  var bid = state.prevBookId;
+  if(!bid || bid===state.settings.bookId){ toast('还没有上一本词书'); return; }
+  var b = bookById(bid);
+  if(!b){ toast('上一本词书已不在词库里'); return; }
+  var words = {};
+  for(var i=0;i<b.words.length;i++) words[cardKey(b.words[i].w)] = 1;
+  var inQueue = {};
+  for(var j=0;j<session.queue.length;j++){
+    var q = session.queue[j];
+    if(q) inQueue[cardKey(q.w)] = 1;
+  }
+  if(current) inQueue[cardKey(current.w)] = 1;
+  var picked = [];
+  for(var k in state.cards){
+    var c = state.cards[k], ck = cardKey(c.w);
+    if(c.enabled===false || c.state==='new' || !(c.reps>0)) continue;
+    if(!words[ck] || inQueue[ck]) continue;
+    picked.push(c);
+  }
+  if(!picked.length){ toast('上一本词书没有可复习的词'); return; }
+  picked.sort(function(a,b2){ return (a.lastReview||0)-(b2.lastReview||0); });
+  picked = picked.slice(0,50);
+  if(current) session.queue.unshift(current);   // 手上的词不丢，排到旧词后面
+  session.queue = picked.concat(session.queue);
+  var lg = todayLog();
+  lg.plan = Math.max((lg.plan||0)+picked.length, (lg.neu||0)+(lg.rev||0));
+  lg.planRev = (lg.planRev||0)+picked.length;
+  session.total = lg.plan;
+  document.getElementById('planPanel').classList.add('hidden');
+  current = null; next();                      // 立刻显示第一张旧词
+  toast('已把「'+bookName(bid)+'」的 '+picked.length+' 个词插到队首');
 }
 function capNow(log){
   var dn = state.settings.dailyNew;
@@ -1392,7 +1430,7 @@ function setInputMode(mode){
   var bs = document.querySelectorAll('.mode-switch button');
   for(var i=0;i<bs.length;i++) bs[i].classList.toggle('on', bs[i].dataset.mode===mode);
   var inp = document.getElementById('typeInput');
-  if(inp){ inp.placeholder = mode==='en' ? '输入英文拼写' : '输入汉语意思'; inp.focus(); }
+  if(inp) inp.placeholder = mode==='en' ? '输入英文拼写' : '输入汉语意思';
   updateActionArea();
   stage();   // 拼英文时卡片换成中文提示，不能把答案摆在题目上
 }
@@ -1546,9 +1584,8 @@ function stage(){
     el.scrollTop = 0;
     updateActionArea();
     var inp = document.getElementById('typeInput');
-    if(inp){
-      if(pendingResumeInput){ inp.value = pendingResumeInput; pendingResumeInput = ''; updateActionArea(); }
-      inp.focus();
+    if(inp && pendingResumeInput){
+      inp.value = pendingResumeInput; pendingResumeInput = ''; updateActionArea();
     }
     saveResume();
     return;
@@ -1657,7 +1694,10 @@ function header(){
   document.getElementById('bookLabel').textContent = bookName();
   var log = todayLog();
   var neuDone = log.neu||0;
-  var neuPlan = Math.max(log.planNew||0, neuDone);
+  // 分母取「当天生效上限」与「今天已引入数」的较大者，不低于已背数。
+  // 不用 planNew：它记的是首次排课实际引入数，词池不足或跨天改设置后会停在 100/0，
+  // 出现「设了 200 却显示 0 / 100」。改小当天不撤回，靠 intro 保证分母不倒退。
+  var neuPlan = Math.max(capNow(log), log.intro||0, neuDone);
   var revDone = log.rev||0;
   var revLeft = pendingReviews();
   var pillPct = neuPlan ? Math.min(100, neuDone/neuPlan*100) : 0;
@@ -2677,9 +2717,15 @@ function openPlan(){
     }
   }
   document.getElementById('planBreak').textContent = '新词：已背 '+(log.neu||0)+' / 今日计划 '
-    +(Math.max(log.planNew||0, log.neu||0))+'（不含复习）；复习：已完成 '+(log.rev||0)
+    +(Math.max(capNow(log), log.intro||0, log.neu||0))+'（不含复习）；复习：已完成 '+(log.rev||0)
     +' / 今日到期 '+(log.planRev||0)+'。两组分开计，互不影响。'
     + (deferred ? ' 另有 '+deferred+' 个积压词顺延到后续 '+deferredDays+' 天，排期未变。' : '');
+  var pb = document.getElementById('reviewPrevBook');
+  if(pb){
+    var hasPrev = !!(state.prevBookId && state.prevBookId!==state.settings.bookId);
+    pb.style.display = hasPrev ? '' : 'none';
+    if(hasPrev) pb.textContent = '复习「'+bookName(state.prevBookId)+'」';
+  }
   document.getElementById('planPanel').classList.remove('hidden');
   syncQuick();
 }
@@ -2881,7 +2927,7 @@ function undoImport(){
 function makeBackupCode(){
   var ta = document.getElementById('backupCode');
   if(!ta) return;
-  var packed = { v:2, s:state.settings, cp:state.customPool, d:state.dailyLog,
+  var packed = { v:2, s:state.settings, cp:state.customPool, pb:state.prevBookId, d:state.dailyLog,
                  m:state.mistakes, o:state.overrides, t:state.createdAt,
                  b:state.lastBackupAt, c:packCards() };
   ta.value = 'NIXIANG2.' + utf8ToB64(JSON.stringify(packed));
@@ -2954,7 +3000,7 @@ function restoreBackupCode(){
       if(raw.v!==2) throw new Error('版本不兼容');
       obj = defaults();
       obj.settings = Object.assign(obj.settings, raw.s||{});
-      obj.customPool = raw.cp||[]; obj.dailyLog = raw.d||{};
+      obj.customPool = raw.cp||[]; obj.prevBookId = raw.pb||''; obj.dailyLog = raw.d||{};
       obj.mistakes = raw.m||[]; obj.overrides = raw.o||{};
       obj.createdAt = raw.t||Date.now(); obj.lastBackupAt = raw.b||0;
       state = obj;                        // unpackCards 需要当前词书与自定义词库
@@ -3002,7 +3048,9 @@ document.addEventListener('click', function(e){
   if(bookBtn){
     var bid = bookBtn.dataset.book;
     if(bid===state.settings.bookId) return;
+    var oldBook = state.settings.bookId;
     state.settings.bookId = bid;
+    state.prevBookId = oldBook;
     var nb = bookById(bid);
     if(nb && nb.cat) bookCat = nb.cat;
     resetPendingNew();
@@ -3165,6 +3213,7 @@ document.addEventListener('click', function(e){
   else if(a==='closeBookPicker') closeBookPicker();
   else if(a==='openPlan') openPlan();
   else if(a==='reviewLearned') reviewLearned(parseInt(b.dataset.days,10)||1);
+  else if(a==='reviewPrevBook') reviewPrevBook();
   else if(a==='cutToday') cutToday(parseInt(b.dataset.n,10)||10);
   else if(a==='resetToday') resetToday();
   else if(a==='closePlan') document.getElementById('planPanel').classList.add('hidden');
