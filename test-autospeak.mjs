@@ -74,7 +74,8 @@ try {
         speak:function(u){ if(fail || sessionStorage.getItem('__blockFirst')==='1') return;
           window.__speakLog.push(String(u.text));
           setTimeout(function(){ if(u.onstart) u.onstart(); },0); },
-        getVoices:function(){ return [{lang:'en-US'}]; }, speaking:false, pending:false
+        // 前半段测本机调度需要有英文语音包；失败降级段用 __noEnVoice 切成空列表
+        getVoices:function(){ return sessionStorage.getItem('__noEnVoice')==='1' ? [] : [{lang:'en-US'}]; }, speaking:false, pending:false
       }});
       window.Audio=function(u){ window.__audioLog.push(String(u));
         this.play=function(){ return fail ? Promise.reject(new Error('blocked')) : Promise.resolve(); }; };
@@ -126,7 +127,8 @@ try {
   await click('[data-action="setInputMode"][data-mode="cn"]');
 
   // 自动朗读失败时静默；手动点喇叭才提示
-  await ev(`sessionStorage.setItem('__failSpeech','1'); window.__toastLog.length=0`);
+  // 用无英文语音包模拟本机读不出，才会走在线音频；在线失败时自动静默、手动提示
+  await ev(`sessionStorage.setItem('__failSpeech','1'); sessionStorage.setItem('__noEnVoice','1'); window.__toastLog.length=0`);
   await ev(`localStorage.setItem('nixiang.memo.v1', JSON.stringify((function(){
     var s=JSON.parse(localStorage.getItem('nixiang.memo.v1'));
     s.settings.autoSpeakShow=true; s.settings.autoSpeak=false; return s;})()))`);
@@ -141,7 +143,7 @@ try {
   ck('手动点喇叭仍会提示不可用', allToasts.some(x => /朗读/.test(x)), allToasts);
 
   // 首次朗读被浏览器拦掉时，第一次碰屏幕补读当前词
-  await ev(`sessionStorage.removeItem('__failSpeech'); sessionStorage.setItem('__blockFirst','1')`);
+  await ev(`sessionStorage.removeItem('__failSpeech'); sessionStorage.removeItem('__noEnVoice'); sessionStorage.setItem('__blockFirst','1')`);
   await reload();
   const blockedWord = await ev(`document.querySelector('.word').textContent`);
   ck('首次朗读被拦时暂不出声', (await ev(`window.__speakLog.length`)) === 0);
