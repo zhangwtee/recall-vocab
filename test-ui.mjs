@@ -57,11 +57,11 @@ try{
     sub:document.querySelectorAll('.chart-sub')[0].textContent})`);
   ck('评过分后出现绿色数据点',s.n>=1,s);
   ck('说明提到你的词',/绿点是你/.test(s.sub),s.sub);
-  // 注入两个已知 elapsed/S，检查点的位置是否跟着数据走
+  // 注入两个已知距上次复习天数，检查点的位置是否跟着数据走（横轴 0~30 天 → 34~308）
   await ev(`(()=>{var st=JSON.parse(localStorage.getItem('nixiang.memo.v1'));
     var ks=Object.keys(st.cards).slice(0,2),now=Date.now();
-    ks.forEach(function(k,i){st.cards[k].stability=1;
-      st.cards[k].lastReview=now-(i===0?2:0.5)*86400000;
+    ks.forEach(function(k,i){st.cards[k].stability=10;
+      st.cards[k].lastReview=now-(i===0?20:5)*86400000;
       st.cards[k].reps=2;});
     localStorage.setItem('nixiang.memo.v1',JSON.stringify(st))})()`);
   await cmd('Page.reload');await sleep(2300);
@@ -70,8 +70,8 @@ try{
   s=await ev(`({xs:[...document.querySelectorAll('.chart-card circle[fill="#4ade80"]')].map(function(c){return +c.getAttribute('cx')}),
     sub:document.querySelectorAll('.chart-sub')[0].textContent})`);
   ck('两组不同记忆状态画出两个点',s.xs.length>=2,s.xs);
-  ck('2×S 的点落在横轴 2/3 处',s.xs.some(x=>Math.abs(x-216.7)<12),s.xs);
-  ck('0.5×S 的点落在横轴 1/6 处',s.xs.some(x=>Math.abs(x-79.7)<12),s.xs);
+  ck('20 天前的点落在横轴 2/3 处',s.xs.some(x=>Math.abs(x-216.7)<12),s.xs);
+  ck('5 天前的点落在横轴 1/6 处',s.xs.some(x=>Math.abs(x-79.7)<12),s.xs);
   console.log('\n────────────────────────');
   console.log(`通过 ${pass} / 失败 ${fail}`);
   if(fail) process.exitCode=1;

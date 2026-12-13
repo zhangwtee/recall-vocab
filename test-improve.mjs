@@ -99,26 +99,22 @@ try {
     for(var i=0;i<3;i++){var c=s.cards[ks[i]];c.state='review';c.lastReview=y.getTime();c.dueAt=Date.now()+5*86400000;c.reps=2;}
     localStorage.setItem('nixiang.memo.v1',JSON.stringify(s));})()`);
   await cmd('Page.reload'); await sleep(2200);
-  await click('[data-action="openPlan"]');
-  ck('计划面板有手动复习入口', (await ev(`document.querySelectorAll('[data-action="reviewLearned"]').length`)) === 2);
+  await click('[data-action="settings"]'); await click('[data-tab="review"]');
+  ck('复习页有手动复习入口', (await ev(`document.querySelectorAll('[data-action="reviewLearned"]').length`)) === 2);
   await click('[data-action="reviewLearned"][data-days="1"]');
   ck('手动复习提示插队数量', (await ev(`document.getElementById('toast').textContent`)).indexOf('3 个词') >= 0);
-  ck('插队后关闭计划面板', await ev(`document.getElementById('planPanel').classList.contains('hidden')`));
-  await click('[data-action="openPlan"]');
+  ck('插队后关闭面板', await ev(`document.getElementById('panel').classList.contains('hidden')`));
+  await click('[data-action="settings"]'); await click('[data-tab="review"]');
   await click('[data-action="reviewLearned"][data-days="1"]');
   ck('重复插队不再加入相同词', (await ev(`document.getElementById('toast').textContent`)).indexOf('没有学过') >= 0);
 
   // ── 负载控制 ───────────────────────────────────────────
   await fresh();
   await click('[data-action="openPlan"]');
-  ck('计划面板有临时减量入口', !!(await ev(`document.querySelector('[data-action="cutToday"]')`)));
-  await click('[data-action="cutToday"][data-n="10"]');
-  const cap = await ev(`(function(){var s=JSON.parse(localStorage.getItem('nixiang.memo.v1'));
-    var k=Object.keys(s.dailyLog)[0];return s.dailyLog[k].cap;})()`);
-  ck('当天新词上限生效', cap === 10, cap);
-  await fresh();
-  ck('换天不保留临时上限', (await ev(`(function(){var s=JSON.parse(localStorage.getItem('nixiang.memo.v1'));
-    var k=Object.keys(s.dailyLog)[0];return s.dailyLog[k].cap==null;})()`)) === true);
+  ck('已移除「今天少背」按钮', !(await ev(`document.querySelector('[data-action="cutToday"]')`)));
+  ck('保留「恢复今日计划」按钮', !!(await ev(`document.querySelector('[data-action="resetToday"]')`)));
+  await click('[data-action="resetToday"]');
+  ck('恢复今日计划有提示', (await ev(`document.getElementById('toast').textContent`)).indexOf('恢复今日计划') >= 0);
   await click('[data-action="quickRate"][data-g="3"]');
   await click('.word');
   ck('单词档案有熟知入口', !!(await ev(`document.querySelector('[data-action="toggleFamiliar"]')`)));

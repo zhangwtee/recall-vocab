@@ -90,8 +90,8 @@ header{flex:none;display:flex;align-items:center;gap:12px;padding:16px 20px 8px}
 .plan-stat div{text-align:center}
 .plan-stat .n{font-size:20px;font-weight:500;font-variant-numeric:tabular-nums}
 .plan-stat .t{font-size:11px;color:var(--dim2);margin-top:2px}
-.plan-extra{display:flex;gap:8px;margin-top:12px}
-.plan-extra button{flex:1;padding:10px 4px;background:var(--card);border:1px solid var(--line);
+.plan-extra{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.plan-extra button{flex:1 1 120px;min-width:120px;padding:10px 4px;background:var(--card);border:1px solid var(--line);
   border-radius:9px;color:var(--dim);font-size:12px;cursor:pointer;white-space:nowrap}
 .plan-extra button:active{background:var(--card2)}
 .plan-save{width:100%;padding:12px;background:var(--blue);border:0;border-radius:8px;
@@ -476,8 +476,8 @@ button{position:relative;overflow:hidden}
 .num-wheel input.rolling-down{animation:rollDown .26s ease}
 @keyframes rollUp{from{transform:translateY(8px);opacity:.35}to{transform:none;opacity:1}}
 @keyframes rollDown{from{transform:translateY(-8px);opacity:.35}to{transform:none;opacity:1}}
-.setting-wheel{display:flex;gap:8px;align-items:center;margin-top:8px}
-.setting-wheel .btn{margin:0;flex:1}
+.setting-wheel{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.setting-wheel .btn{margin:0;flex:none;white-space:nowrap;padding:9px 14px}
 .plan-big .num-wheel input{width:64px;font-size:26px;font-weight:500}
 .plan-big .num-wheel button{width:34px;height:34px;font-size:20px}
 
@@ -561,7 +561,7 @@ main{perspective:900px}
   <div id="dock"></div>
   <footer>
     <span id="statNew">新词 0</span>
-    <span id="statReview">复习 0</span>
+    <span id="statReview">复习 0 · 今天要复习 0 个</span>
     <span id="statAcc">正确率 —</span>
   </footer>
 </div>
@@ -575,6 +575,7 @@ main{perspective:900px}
     </div>
     <div class="tabs">
       <button class="tab on" data-tab="general">常规</button>
+      <button class="tab" data-tab="review">复习</button>
       <button class="tab" data-tab="words">词库</button>
       <button class="tab" data-tab="stats">统计</button>
       <button class="tab" data-tab="data">数据</button>
@@ -612,15 +613,10 @@ main{perspective:900px}
       </div>
       <div class="note" id="planBreak"></div>
       <div class="plan-extra">
-        <button data-action="reviewLearned" data-days="1">复习昨天学的</button>
-        <button data-action="reviewLearned" data-days="3">复习近 3 天</button>
-        <button id="reviewPrevBook" data-action="reviewPrevBook">复习上一本词书</button>
-      </div>
-      <div class="plan-extra">
-        <button data-action="cutToday" data-n="10">今天少背 10 个</button>
         <button data-action="resetToday">恢复今日计划</button>
+        <button data-action="openReview">手动复习 →</button>
       </div>
-      <div class="note" style="margin:12px 0 0">改大：今天立刻多引入新词。改小：今天已引入的不撤回，明天起按新数量走。<br>复习按钮把那几天学过的词插到队列最前面；「复习上一本」不受到期时间限制，一批 50 个，点完还能继续点。再评一次后会按新的反馈重新排期。</div>
+      <div class="note" style="margin:12px 0 0">改大：今天立刻多引入新词。改小：今天已引入的不撤回，明天起按新数量走。<br>想手动复习（昨天 / 近 3 天 / 全部已学词 / 上一本词书），点「手动复习」去「复习」页。</div>
     </div>
     <div class="bp-foot"><button data-action="savePlan" class="plan-save">保存并更新今日队列</button></div>
   </div>
@@ -1302,7 +1298,7 @@ function reviewLearned(days){
   lg.plan = Math.max((lg.plan||0) + picked.length, (lg.neu||0)+(lg.rev||0));
   lg.planRev = (lg.planRev||0) + picked.length;
   session.total = lg.plan;
-  document.getElementById('planPanel').classList.add('hidden');
+  closePanelsForReview();
   header();
   toast('已把 '+picked.length+' 个词插到最前面复习');
 }
@@ -1336,9 +1332,41 @@ function reviewPrevBook(){
   lg.plan = Math.max((lg.plan||0)+picked.length, (lg.neu||0)+(lg.rev||0));
   lg.planRev = (lg.planRev||0)+picked.length;
   session.total = lg.plan;
-  document.getElementById('planPanel').classList.add('hidden');
+  closePanelsForReview();
   current = null; next();                      // 立刻显示第一张旧词
   toast('已把「'+bookName(bid)+'」的 '+picked.length+' 个词插到队首');
+}
+// 复习全部已学词：跨词书，不受到期时间限制，按最久没复习的优先，一批 50 个
+function reviewAllLearned(){
+  var inQueue = {};
+  for(var j=0;j<session.queue.length;j++){
+    var q = session.queue[j];
+    if(q) inQueue[cardKey(q.w)] = 1;
+  }
+  if(current) inQueue[cardKey(current.w)] = 1;
+  var picked = [];
+  for(var k in state.cards){
+    var c = state.cards[k], ck = cardKey(c.w);
+    if(c.enabled===false || c.state==='new' || !(c.reps>0)) continue;   // 没学过、标熟知的跳过
+    if(inQueue[ck]) continue;                                          // 已在今天的队列里不重复插
+    picked.push(c);
+  }
+  if(!picked.length){ toast('没有可复习的已学词'); return; }
+  picked.sort(function(a,b2){ return (a.lastReview||0)-(b2.lastReview||0); });
+  picked = picked.slice(0,50);
+  if(current) session.queue.unshift(current);   // 手上的词不丢，排到新插入的词后面
+  session.queue = picked.concat(session.queue);
+  var lg = todayLog();
+  lg.plan = Math.max((lg.plan||0)+picked.length, (lg.neu||0)+(lg.rev||0));
+  lg.planRev = (lg.planRev||0)+picked.length;
+  session.total = lg.plan;
+  closePanelsForReview();
+  current = null; next();                      // 立刻显示第一张词
+  toast('已把 '+picked.length+' 个已学词插到队首，点完还能再点');
+}
+function closePanelsForReview(){
+  document.getElementById('planPanel').classList.add('hidden');
+  document.getElementById('panel').classList.add('hidden');
 }
 function capNow(log){
   var dn = state.settings.dailyNew;
@@ -2085,7 +2113,7 @@ function header(){
     +revDone+' 个（计划 '+(log.planRev||0)+' 个，还需 '+revLeft+' 个）。点开可调整每日新词。';
   document.getElementById('barFill').style.width = pillPct+'%';
   document.getElementById('statNew').textContent = '新词 '+log.neu;
-  document.getElementById('statReview').textContent = '复习 '+revDone+' · 还需 '+revLeft;
+  document.getElementById('statReview').textContent = '复习 '+revDone+' · 今天要复习 '+revLeft+' 个';
   var judged = log.again+log.hard+log.good;
   document.getElementById('statAcc').textContent = '认识率 '+(judged?Math.round((log.good/judged)*100)+'%':'—');
 }
@@ -2171,7 +2199,8 @@ function renderSheet(){
   document.querySelectorAll('.tab').forEach(function(t){ t.classList.toggle('on', t.dataset.tab===tab); });
   if(tab==='general'){
     el.innerHTML =
-      '<div class="row"><div><div class="label">每日新词</div><div class="sub">每天引入的新词数，不含复习；1~500，也可点顶栏「新词进度」快速改</div></div>'
+      '<div class="label" style="margin:0 0 6px">学习计划</div>'
+      + '<div class="row"><div><div class="label">每日新词</div><div class="sub">每天引入的新词数，不含复习；1~500，也可点顶栏「新词进度」快速改</div></div>'
       + '<div class="setting-wheel">'
       + '<div class="num-wheel">'
       + '<button type="button" data-action="wheel" data-dir="-1" data-target="setDailyNew" aria-label="减少">−</button>'
@@ -2183,17 +2212,20 @@ function renderSheet(){
       + seg('retention',[['0.85','85%'],['0.9','90%'],['0.95','95%']],String(s.retention))+'</div>'
       + '<div class="row"><div><div class="label">每天最多复习</div><div class="sub">断更后积压的词分批补，不会一次压满；不限则一次排完</div></div>'
       + seg('reviewCap',[['0','不限'],['30','30'],['60','60'],['100','100']],String(s.reviewCap||0))+'</div>'
+      + '<div class="label" style="margin:16px 0 6px">背词方式</div>'
       + '<div class="row"><div><div class="label">新词乱序</div><div class="sub">关：按词频从高到低；开：每天打乱，不再总从头开始</div></div>'
       + seg('shuffleNew',[[0,'关'],[1,'开']],s.shuffleNew?1:0)+'</div>'
       + '<div class="row"><div><div class="label">听音辨义模式</div><div class="sub">只听发音选中文，不显示单词；按 1~4 选项，答错自动记入错义词</div></div>'
       + seg('listenMode',[[0,'关'],[1,'开']],s.listenMode?1:0)+'</div>'
       + '<div class="row"><div><div class="label">反馈按义项分组</div><div class="sub">一词多义时分行列出各义项，并标出你答到的是哪个</div></div>'
       + seg('senseGroup',[[0,'关'],[1,'开']],s.senseGroup?1:0)+'</div>'
+      + '<div class="label" style="margin:16px 0 6px">发音</div>'
       + '<div class="row"><div><div class="label">发音口音</div><div class="sub">卡片上也能直接点「美音 / 英音」切换</div></div>'
       + seg('accent',[['en-US','美音'],['en-GB','英音']],s.accent)+'</div>'
       + '<div class="row"><div><div class="label">发音音源</div>'
       + '<div class="sub">自动：先试本机语音，不行再用在线音频；在线音频不支持慢速</div></div>'
       + seg('voiceSource',[['auto','自动'],['system','本机'],['online','在线']],s.voiceSource||'auto')+'</div>'
+      + '<div class="label" style="margin:16px 0 6px">显示</div>'
       + '<div class="row"><div><div class="label">主题</div><div class="sub">跟随系统会按手机的深浅模式自动切换</div></div>'
       + seg('theme',[['dark','深色'],['light','浅色'],['auto','跟随系统']],s.theme||'dark')+'</div>'
       + '<div class="row"><div><div class="label">字体大小</div><div class="sub">单词、释义、例句和输入一起调整</div></div>'
@@ -2205,11 +2237,33 @@ function renderSheet(){
       + seg('autoSpeakShow',[[0,'关'],[1,'开']],s.autoSpeakShow?1:0)+'</div>'
       + '<div class="row"><div><div class="label">揭晓后自动朗读</div></div>'
       + seg('autoSpeak',[[0,'关'],[1,'开']],s.autoSpeak?1:0)+'</div>'
+      + '<div class="label" style="margin:16px 0 6px">快捷键</div>'
       + '<div class="note">写出意思：<kbd>↵</kbd> 提交判分；不写：<kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> 直接选档位<br>'
       + '空格想不起来 · <kbd>←</kbd> 回看 · <kbd>Z</kbd> 撤销<br>'
       + '反馈后 <kbd>↵</kbd> 下一词 · <kbd>S</kbd> 朗读 · 长按喇叭慢速读<br>'
       + '听音模式 <kbd>1</kbd>~<kbd>4</kbd> 选中文 · <kbd>S</kbd> 重听<br>'
       + '手机上：浏览器菜单 →「添加到主屏幕」，之后全屏打开，跟 App 一样。</div>';
+  }else if(tab==='review'){
+    var dueNow = 0, learnedTotal = 0, nowR = Date.now();
+    for(var rk in state.cards){
+      var rc = state.cards[rk];
+      if(!rc || rc.enabled===false || !(rc.reps>0)) continue;
+      learnedTotal++;
+      if((rc.dueAt||0)<=nowR) dueNow++;
+    }
+    var hasPrevR = !!(state.prevBookId && state.prevBookId!==state.settings.bookId && bookById(state.prevBookId));
+    el.innerHTML = '<div class="stat-grid">'
+      + '<div class="stat"><div class="n">'+dueNow+'</div><div class="t">现在该复习</div></div>'
+      + '<div class="stat"><div class="n">'+learnedTotal+'</div><div class="t">已学词数</div></div></div>'
+      + '<div class="label" style="margin:18px 0 8px">按时间复习</div>'
+      + '<div class="sub" style="margin-bottom:8px">把那几天学过的词插到队首，不受到期时间限制。再评一次会按新反馈重新排期。</div>'
+      + '<button class="btn" data-action="reviewLearned" data-days="1">复习昨天学的</button>'
+      + '<button class="btn" data-action="reviewLearned" data-days="3">复习近 3 天</button>'
+      + '<div class="label" style="margin:18px 0 8px">复习全部 / 换过的词书</div>'
+      + '<div class="sub" style="margin-bottom:8px">按最久没复习的优先，一批 50 个，点完还能再点取下一批。</div>'
+      + '<button class="btn" data-action="reviewAllLearned">复习全部已学词</button>'
+      + (hasPrevR ? '<button class="btn" id="reviewPrevBook" data-action="reviewPrevBook">复习「'+esc(bookName(state.prevBookId))+'」</button>' : '')
+      + '<div class="note" style="margin-top:14px">每天到期的复习词会自动排在主队列最前面，打开就背；这里是想临时多复习时用。</div>';
   }else if(tab==='words'){
     el.innerHTML = '<div class="label" style="margin-bottom:10px">查词（全部词书）</div>'
       + '<input class="search" id="lookupInput" placeholder="输入英文或中文，查全部词书" autocomplete="off" value="'+esc(lookupQuery||'')+'">'
@@ -2225,8 +2279,9 @@ function renderSheet(){
       + '<div class="wlist" id="wlist"></div>'
       + '<div class="note">格式：<code>word [音标] 释义</code> 或 <code>word⇥释义</code>，每行一个词。</div>'
       + '<textarea id="importText" placeholder="在此粘贴词表，每行一个词"></textarea>'
-      + '<button class="btn" data-action="importWords">导入自定义词表</button>'
-      + '<button class="btn danger" data-action="clearCustom">清空自定义词库</button>'
+      + '<div style="display:flex;gap:8px">'
+      + '<button class="btn" data-action="importWords" style="flex:1">导入词表</button>'
+      + '<button class="btn danger" data-action="clearCustom" style="flex:1">清空词库</button></div>'
       + '<div class="label" style="margin:20px 0 8px">已学单词（进度）</div>'
       + '<input class="search" id="learnedSearch" placeholder="搜索已学单词或释义" autocomplete="off">'
       + '<div class="wlist" id="learnedList"></div>';
@@ -2254,8 +2309,10 @@ function renderSheet(){
       + '<div class="stat"><div class="n">'+learned+'</div><div class="t">已学词数</div></div>'
       + '<div class="stat"><div class="n">'+dueNum+'</div><div class="t">待复习</div></div></div>'
       + '<div class="sub" style="margin:-4px 0 10px" id="backupStatus">'+esc(backupTimeLabel())+'</div>'
-      + '<button class="btn" data-action="export">导出备份 JSON</button>'
-      + '<button class="btn" data-action="importBackup">导入备份 JSON</button>'
+      + '<div class="label" style="margin:0 0 8px">文件备份</div>'
+      + '<div style="display:flex;gap:8px;margin-bottom:8px">'
+      + '<button class="btn" data-action="export" style="flex:1">导出 JSON</button>'
+      + '<button class="btn" data-action="importBackup" style="flex:1">导入 JSON</button></div>'
       + (hasPreImport() ? '<button class="btn danger" data-action="undoImport">撤销上一次导入（回到导入前）</button>' : '')
       + '<input type="file" id="fileInput" accept="application/json,.json" style="display:none">'
       + '<div class="label" style="margin:20px 0 8px">备份码（换设备用）</div>'
@@ -2449,56 +2506,91 @@ function statsData(){
   return { cards:cards, future:future, buckets:buckets };
 }
 function forgettingCurveSVG(cards){
-  // FSRS 遗忘曲线：横轴 elapsed/S（0~3），纵轴 R；再叠加真实词条的位置
-  var W = 320, H = 150, pad = {l:34,r:12,t:12,b:26};
+  // 横轴为真实天数：曲线形状随你词群的记忆稳定性变化，复习越多越平缓
+  var W = 320, H = 190, pad = {l:34,r:12,t:18,b:34};
   var iw = W-pad.l-pad.r, ih = H-pad.t-pad.b;
-  var FACTOR = 19/81, DECAY = -0.5;
-  function R(x){ return Math.pow(1+FACTOR*x, DECAY); }
-  var pts = [];
-  for(var i=0;i<=60;i++){
-    var x = i/60*3, r = R(x);
-    pts.push((pad.l + x/3*iw).toFixed(1)+','+(pad.t + (1-r)*ih).toFixed(1));
-  }
-  // 90% 记忆线
-  var y90 = pad.t + (1-0.9)*ih;
-  // 把学过的词按 elapsed/S 分桶，绿色点的位置随真实复习情况变化
-  var now = Date.now(), DAY = 86400000, bins = {}, plotted = 0;
+  var FACTOR = 19/81, DECAY = -0.5, DAYS = 30;
+  function X(t){ return pad.l + t/DAYS*iw; }
+  var gridColor = cc('#303744','#d9dee7'), dim = cc('#6b7482','#98a2b3');
+  var theory = cc('#6ea8fe','#3b82f6'), selfColor = cc('#c084fc','#9333ea');
+  var now = Date.now(), DAY = 86400000, bins = {}, sSum = 0, sN = 0, avgNow = 0, avg7 = 0;
   for(var c=0;c<(cards||[]).length;c++){
     var card = cards[c];
     if(!(card.stability>0) || !card.lastReview) continue;
-    var elapsed = (now-card.lastReview)/DAY;
-    if(elapsed<0) continue;
-    var xr = elapsed/card.stability;
-    if(xr<0 || xr>3) continue;
-    var bi = Math.min(11, Math.floor(xr/3*12));
-    if(!bins[bi]) bins[bi] = {sx:0, sr:0, n:0};
-    bins[bi].sx += xr; bins[bi].sr += FSRS.retrievability(elapsed, card.stability); bins[bi].n++;
-    plotted++;
+    var t = (now-card.lastReview)/DAY;
+    if(t<0) continue;
+    var ri = FSRS.retrievability(t, card.stability);
+    sSum += card.stability; sN++;
+    avgNow += ri;
+    avg7 += Math.pow(1 + FACTOR*(t+7)/card.stability, DECAY);
+    if(t>DAYS) continue;
+    var bi = Math.min(11, Math.floor(t/DAYS*12));
+    if(!bins[bi]) bins[bi] = {sx:0, sr:0, n:0, bi:bi};
+    bins[bi].sx += t; bins[bi].sr += ri; bins[bi].n++;
   }
+  var selfPts = Object.keys(bins).map(function(k){
+    var b = bins[k];
+    return [b.sx/b.n, b.sr/b.n, b.n, b.bi];
+  }).sort(function(a,b){ return a[0]-b[0]; });
+  // 纵轴默认聚焦 60~100%，有词掉得更低时自动下移，避免点被裁掉
+  var LO = 0.6;
+  selfPts.forEach(function(p){ LO = Math.min(LO, Math.floor((p[1]-0.02)*10)/10); });
+  LO = Math.max(0, LO);
+  function Y(r){ return pad.t + (1-r)/(1-LO)*ih; }
+  function R(t, s){ return Math.pow(1+FACTOR*t/s, DECAY); }
+
+  // 蓝线用你词群的平均稳定性 S̄ 画，S̄ 变了曲线就变；没数据时用 10 天做示例
+  var sAvg = sN ? sSum/sN : 10;
+  var pts = [];
+  for(var i=0;i<=60;i++) pts.push(X(i/60*DAYS).toFixed(1)+','+Y(R(i/60*DAYS, sAvg)).toFixed(1));
   var dots = '';
-  Object.keys(bins).forEach(function(k){
-    var b = bins[k], x = b.sx/b.n, r = b.sr/b.n;
-    var cx = pad.l + x/3*iw, cy = pad.t + (1-r)*ih;
-    var rad = Math.min(6, 2 + Math.sqrt(b.n)*0.7);
+  selfPts.forEach(function(p){
+    var cx = X(p[0]), cy = Y(p[1]), rad = Math.min(8, 3 + Math.sqrt(p[2])*0.9);
     dots += '<circle cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="'+rad.toFixed(1)
-      + '" fill="'+cc('#4ade80','#16a34a')+'" fill-opacity="0.85" stroke="'+cc('#0f1115','#ffffff')+'" stroke-width="0.6"'
-      + ' data-action="openWordSet" data-set="curve" data-bi="'+k+'">'
-      + '<title>'+b.n+' 个词 · 平均记得 '+Math.round(r*100)+'%，点击查看词单</title></circle>';
+      + '" fill="'+cc('#4ade80','#16a34a')+'" fill-opacity="0.9" stroke="'+cc('#0f1115','#ffffff')+'" stroke-width="1.2"'
+      + ' data-action="openWordSet" data-set="curve" data-bi="'+p[3]+'">'
+      + '<title>'+p[2]+' 个词 · 平均记得 '+Math.round(p[1]*100)+'%，点击查看词单</title></circle>';
   });
+  var selfLine = '';
+  if(selfPts.length>1){
+    var curvePts = selfPts.map(function(p){ return [X(p[0]), Y(p[1])]; });
+    selfLine = '<path d="'+smoothPath(curvePts, pad.t, pad.t+ih)+'" fill="none" stroke="'+selfColor
+      + '" stroke-width="2" stroke-linejoin="round" opacity="0.9"/>';
+  }
   var svg = '<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg">'
-    + '<line x1="'+pad.l+'" y1="'+(pad.t+ih)+'" x2="'+(W-pad.r)+'" y2="'+(pad.t+ih)+'" stroke="'+cc('#303744','#d9dee7')+'" stroke-width="1"/>'
-    + '<line x1="'+pad.l+'" y1="'+pad.t+'" x2="'+pad.l+'" y2="'+(pad.t+ih)+'" stroke="'+cc('#303744','#d9dee7')+'" stroke-width="1"/>'
-    + '<line x1="'+pad.l+'" y1="'+y90.toFixed(1)+'" x2="'+(W-pad.r)+'" y2="'+y90.toFixed(1)+'" stroke="'+cc('#fbbf24','#d97706')+'" stroke-width="1" stroke-dasharray="4 3" opacity="0.6"/>'
-    + '<text x="'+(pad.l-6)+'" y="'+(y90.toFixed(1)+3)+'" fill="'+cc('#6b7482','#98a2b3')+'" font-size="9" text-anchor="end">90%</text>'
-    + '<text x="'+(pad.l-6)+'" y="'+(pad.t+4)+'" fill="'+cc('#6b7482','#98a2b3')+'" font-size="9" text-anchor="end">100</text>'
-    + '<text x="'+(pad.l-6)+'" y="'+(pad.t+ih+3)+'" fill="'+cc('#6b7482','#98a2b3')+'" font-size="9" text-anchor="end">0</text>'
-    + '<polyline points="'+pts.join(' ')+'" fill="none" stroke="'+cc('#6ea8fe','#3b82f6')+'" stroke-width="2"/>'
-    + dots
-    + '<circle cx="'+(pad.l+iw/3).toFixed(1)+'" cy="'+(pad.t+(1-R(1))*ih).toFixed(1)+'" r="3.5" fill="'+cc('#6ea8fe','#3b82f6')+'"/>'
-    + '<text x="'+(pad.l+iw/3).toFixed(1)+'" y="'+(pad.t+(1-R(1))*ih-9).toFixed(1)+'" fill="'+cc('#9aa3b2','#667085')+'" font-size="9" text-anchor="middle">1×S</text>'
-    + '<text x="'+(pad.l+iw/2)+'" y="'+(H-6)+'" fill="'+cc('#6b7482','#98a2b3')+'" font-size="9" text-anchor="middle">距上次复习时间 ÷ 记忆稳定性 S</text>'
-    + '</svg>';
-  return svg;
+    + '<defs><linearGradient id="fcGrad" x1="0" y1="0" x2="0" y2="1">'
+    + '<stop offset="0%" stop-color="'+theory+'" stop-opacity="0.22"/>'
+    + '<stop offset="100%" stop-color="'+theory+'" stop-opacity="0.01"/>'
+    + '</linearGradient></defs>';
+  for(var g=0;g<=4;g++){
+    var val = LO+(1-LO)*g/4, gy = Y(val);
+    svg += '<line x1="'+pad.l+'" y1="'+gy.toFixed(1)+'" x2="'+(W-pad.r)+'" y2="'+gy.toFixed(1)
+      + '" stroke="'+gridColor+'" stroke-width="1" stroke-dasharray="3 3"/>'
+      + '<text x="'+(pad.l-6)+'" y="'+(gy+3).toFixed(1)+'" fill="'+dim+'" font-size="9" text-anchor="end">'
+      + Math.round(val*100)+'%</text>';
+  }
+  svg += '<path d="M '+pts[0]+' L '+pts.slice(1).join(' L ')
+    + ' L '+X(DAYS).toFixed(1)+','+(pad.t+ih)+' L '+pad.l+','+(pad.t+ih)+' Z" fill="url(#fcGrad)"/>'
+    + '<polyline points="'+pts.join(' ')+'" fill="none" stroke="'+theory+'" stroke-width="2"/>';
+  // 90% 线：FSRS 里 S 就是跌到 90% 的天数，交点标在 S̄ 上
+  var y90 = Y(0.9), x90 = Math.min(DAYS, sAvg);
+  svg += '<line x1="'+pad.l+'" y1="'+y90.toFixed(1)+'" x2="'+(W-pad.r)+'" y2="'+y90.toFixed(1)
+    + '" stroke="'+cc('#fbbf24','#d97706')+'" stroke-width="1" stroke-dasharray="4 3" opacity="0.7"/>'
+    + '<circle cx="'+X(x90).toFixed(1)+'" cy="'+y90.toFixed(1)+'" r="4" fill="none" stroke="'
+    + cc('#fbbf24','#d97706')+'" stroke-width="1.5"/>'
+    + '<text x="'+X(x90).toFixed(1)+'" y="'+(y90-8).toFixed(1)+'" fill="'+cc('#fbbf24','#b45309')
+    + '" font-size="9" text-anchor="middle">'+Math.round(sAvg)+' 天后≈90%</text>';
+  svg += selfLine + dots;
+  [0,7,14,21,30].forEach(function(t){
+    svg += '<text x="'+X(t).toFixed(1)+'" y="'+(pad.t+ih+14)+'" fill="'+dim+'" font-size="9" text-anchor="middle">'
+      + (t===0?'今天':t+'天')+'</text>';
+  });
+  svg += '<text x="'+(pad.l+iw/2)+'" y="'+(H-5)+'" fill="'+dim+'" font-size="9" text-anchor="middle">距上次复习天数</text>';
+  if(sN){
+    svg += '<text x="'+pad.l+'" y="11" fill="'+cc('#9aa3b2','#475467')+'" font-size="9">现在 '+Math.round(avgNow/sN*100)+'%</text>'
+      + '<text x="'+(W-pad.r)+'" y="11" fill="'+cc('#9aa3b2','#475467')+'" font-size="9" text-anchor="end">不复习 7 天后 '+Math.round(avg7/sN*100)+'%</text>';
+  }
+  return svg + '</svg>';
 }
 function barsSVG(future){
   var W = 320, H = 130, pad = {l:8,r:8,t:16,b:24};
@@ -2581,11 +2673,12 @@ function renderStats(el){
 
     + '<div class="chart-card g-trend"><div class="chart-title">遗忘曲线</div>'
     + '<div class="chart-sub">'+(curveN
-        ? '蓝线是 FSRS 理论曲线，绿点是你 '+curveN+' 个词此刻的位置（点越大词越多）。'
-        : '蓝线是 FSRS 理论曲线；背过词后这里会叠加你的记忆点。')
+        ? '蓝线按你 '+curveN+' 个词的平均记忆稳定性推算，紫线是你的实际走势，绿点是你这些词此刻的位置（点越大词越多，点开看词单）。'
+        : '蓝线按你词群的平均记忆稳定性推算；背过词后会逐日变化，并叠加你的走势和绿色记忆点。')
     + '</div>'
     + forgettingCurveSVG(d.cards)
-    + '<div class="legend"><span><i style="background:var(--blue)"></i>理论曲线 R</span>'
+    + '<div class="legend"><span><i style="background:var(--blue)"></i>你的平均曲线</span>'
+    + '<span><i style="background:#c084fc"></i>实际走势</span>'
     + '<span><i style="background:var(--yellow)"></i>90% 参考线</span>'
     + '<span><i style="background:var(--green)"></i>你的词</span></div></div>'
 
@@ -2679,11 +2772,11 @@ function collectWordSet(set, ds){
     list = cards.filter(function(c){ return (c.dueAt||0)>=dn.getTime() && (c.dueAt||0)<de.getTime(); });
   }else if(set==='curve'){
     var cb = parseInt(ds.bi,10)||0;
-    title = '遗忘曲线上的词'; sub = '距上次复习时间 ÷ 记忆稳定性落在这一区间';
+    title = '遗忘曲线上的词'; sub = '距上次复习天数落在这一区间';
     list = cards.filter(function(c){
-      if(!(c.stability>0)||!c.lastReview) return false;
-      var x = (now-c.lastReview)/DAY/c.stability;
-      return x>=0 && x<=3 && Math.min(11,Math.floor(x/3*12))===cb;
+      if(!c.lastReview) return false;
+      var t = (now-c.lastReview)/DAY;
+      return t>=0 && t<=30 && Math.min(11,Math.floor(t/30*12))===cb;
     });
   }
   list.sort(function(a,b){ return (a.dueAt||0)-(b.dueAt||0); });
@@ -3054,6 +3147,10 @@ function toast(msg, ms){
 }
 function openPanel(){ document.getElementById('panel').classList.remove('hidden'); renderSheet(); }
 function closePanel(){ document.getElementById('panel').classList.add('hidden'); }
+function openReview(){
+  document.getElementById('planPanel').classList.add('hidden');
+  tab = 'review'; openPanel();
+}
 // 首页快捷选书
 function openBookPicker(){
   var cur = bookById(state.settings.bookId);
@@ -3581,12 +3678,14 @@ document.addEventListener('click', function(e){
   else if(a==='submitDrill') submitDrill();
   else if(a==='closeDrill') closeDrill();
   else if(a==='settings') openPanel();
+  else if(a==='openReview') openReview();
   else if(a==='closePanel') closePanel();
   else if(a==='openBookPicker') openBookPicker();
   else if(a==='closeBookPicker') closeBookPicker();
   else if(a==='openPlan') openPlan();
   else if(a==='reviewLearned') reviewLearned(parseInt(b.dataset.days,10)||1);
   else if(a==='reviewPrevBook') reviewPrevBook();
+  else if(a==='reviewAllLearned') reviewAllLearned();
   else if(a==='cutToday') cutToday(parseInt(b.dataset.n,10)||10);
   else if(a==='resetToday') resetToday();
   else if(a==='closePlan') document.getElementById('planPanel').classList.add('hidden');

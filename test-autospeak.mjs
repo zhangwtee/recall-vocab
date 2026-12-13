@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const PORT = 9393;
+const PORT = 9395;
 let seq = 0, ws;
 const pending = new Map();
 
@@ -28,7 +28,7 @@ function ck(name, cond, extra) {
 }
 async function reload() {
   await cmd('Page.reload');
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 100; i++) {
     const ready = await ev(`!!document.querySelector('.word')`);
     if (ready) return;
     await sleep(250);
@@ -39,7 +39,7 @@ async function click(sel) { await ev(`document.querySelector(${JSON.stringify(se
 const edge = spawn(EDGE, [
   '--headless=new', '--disable-gpu', '--no-first-run',
   `--remote-debugging-port=${PORT}`,
-  '--user-data-dir=C:/Users/74406/AppData/Local/Temp/.edge-autospeak',
+  '--user-data-dir=C:/Users/74406/AppData/Local/Temp/.edge-autospeak3',
   '--allow-file-access-from-files',
   'file:///F:/nixiang/memo/index.html'
 ], { stdio: 'ignore' });

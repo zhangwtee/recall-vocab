@@ -39,8 +39,9 @@ try{
   w=await ev(`document.querySelector('.word')&&document.querySelector('.word').textContent`);
   ck('切书后先出新书词',oldWords.indexOf((w||'').toLowerCase())<0,{w,oldWords});
 
-  console.log('\n[2] 计划面板显示复习旧书按钮');
-  await ev(`document.getElementById('pill').click()`);await sleep(200);
+  console.log('\n[2] 复习页显示复习旧书按钮');
+  await ev(`document.querySelector('[data-action="settings"]').click()`);await sleep(150);
+  await ev(`document.querySelector('[data-tab="review"]').click()`);await sleep(200);
   s=await ev(`(function(){var b=document.getElementById('reviewPrevBook');
     return {visible:b.style.display!=='none',text:b.textContent}})()`);
   ck('按钮可见',s.visible===true,s);
@@ -69,9 +70,10 @@ try{
   await ev(`(function(){var s=JSON.parse(localStorage.getItem('nixiang.memo.v1'));s.prevBookId='';
     localStorage.setItem('nixiang.memo.v1',JSON.stringify(s))})()`);
   await cmd('Page.reload');await sleep(2200);
-  await ev(`document.getElementById('pill').click()`);await sleep(200);
-  s=await ev(`document.getElementById('reviewPrevBook').style.display`);
-  ck('按钮隐藏',s==='none',s);
+  await ev(`document.querySelector('[data-action="settings"]').click()`);await sleep(150);
+  await ev(`document.querySelector('[data-tab="review"]').click()`);await sleep(200);
+  s=await ev(`!!document.getElementById('reviewPrevBook')`);
+  ck('按钮隐藏',s===false,s);
 
   console.log('\n────────────────────────');console.log(`通过 ${pass} / 失败 ${fail}`);
   if(fail)process.exitCode=1;
