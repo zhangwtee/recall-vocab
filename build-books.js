@@ -339,6 +339,21 @@ for (const [w,e] of POOL){
 }
 console.log('英美拼写补释义 '+fixedVar+' 词');
 
+// 人工修正主释义：来源优先级只能"选谁的说法"，选错时（如 major 来源 OCR 错位把
+// sodium 写成「车内」）低优先级来源的正确释义救不回来。这里按词直接覆盖，优先级最高。
+// 格式：{ "word": "n. 正确释义" }，改动需人工核对，只收录确证的错词。
+const MEANING_FIX = fs.existsSync('raw/meaning-fix.json')
+  ? JSON.parse(fs.readFileSync('raw/meaning-fix.json','utf8')) : {};
+let fixedMeaning = 0;
+for (const [w, m] of Object.entries(MEANING_FIX)){
+  const e = POOL.get(w);
+  if (!e || typeof m !== 'string' || !m.trim()) continue;
+  e.m = m.trim();
+  SRC_OF.set(w, 'manual-fix');
+  fixedMeaning++;
+}
+console.log('人工修正主释义 '+fixedMeaning+' 词');
+
 // 派生子集：按词频排序取前 n；跳过超基础词（the/be/and 这类不用背）；
 // 没词频的排最后，池里有的才收。
 function derive(src, n, skipBasic){

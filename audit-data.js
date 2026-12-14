@@ -111,7 +111,14 @@ P('  补充他义：' + pool.filter(e=>e.alt).length + ' 词，共 ' +
 
 // ── 4. 词书结构 ───────────────────────────────────────────
 section('4. 词书结构');
-ok(books.length === 26, '词书数量', books.length + ' 本');
+// 词书数量跟构建源对齐，不再写死：以后加词书只改 build-books.js 即可
+const defSrc = fs.readFileSync('build-books.js','utf8');
+const defBlock = (defSrc.match(/const BOOK_DEFS = \[([\s\S]*?)\n\];/) || [])[1] || '';
+const defIds = [...defBlock.matchAll(/\{\s*id\s*:\s*'([^']+)'/g)].map(m=>m[1]);
+ok(defIds.length > 0, '从 build-books.js 读到词书定义', defIds.length + ' 本');
+ok(books.length === defIds.length, '词书数量与构建源一致', books.length + ' / ' + defIds.length + ' 本');
+ok(books.every(b=>defIds.includes(b.id)) && defIds.every(id=>books.some(b=>b.id===id)),
+   '产物体书 id 与构建源一一对应');
 const ids = new Set(), dupId = [];
 for(const b of books){ if(ids.has(b.id)) dupId.push(b.id); ids.add(b.id); }
 ok(!dupId.length, '词书 id 唯一', dupId.join(','));
@@ -259,6 +266,20 @@ ok(!ob4Src.length && !ob6Src.length, '官方词书全部词形来自官方 PDF',
 ok(!ob4.some(w=>ob6.indexOf(w)>=0), '两本官方词书无重复词形');
 const obEmpty = ob4.concat(ob6).filter(w=>!byW.get(w) || !byW.get(w).m || byW.get(w).m==='大纲词');
 ok(!obEmpty.length, '官方词书无空释义或占位', obEmpty.slice(0,5).join(','));
+
+// ── 8c. 人工修正主释义生效 ────────────────────────────────
+section('8c. 人工修正主释义');
+const fixFile = 'raw/meaning-fix.json';
+const fixes = fs.existsSync(fixFile) ? JSON.parse(fs.readFileSync(fixFile,'utf8')) : {};
+const fixKeys = Object.keys(fixes);
+ok(fixKeys.length > 0, '人工修正表非空', fixKeys.length + ' 词');
+const fixBad = [], fixMissing = [];
+for (const [w,m] of Object.entries(fixes)){
+  if (!byW.has(w)) fixMissing.push(w);
+  else if (byW.get(w).m !== String(m).trim()) fixBad.push(w + ': ' + byW.get(w).m);
+}
+ok(!fixMissing.length, '修正词都在词池中', fixMissing.join(','));
+ok(!fixBad.length, '修正释义已生效（与构建产物一致）', fixBad.join(' | '));
 
 // ── 9. 内容抽样 ───────────────────────────────────────────
 section('9. 常见词释义抽样（供人工核对）');

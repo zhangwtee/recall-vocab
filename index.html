@@ -321,6 +321,11 @@ textarea{width:100%;min-height:130px;background:var(--card);color:var(--fg);bord
   border:1px solid var(--line);border-radius:9px;color:var(--fg);font-size:13px;font-family:inherit}
 .mean-ops{display:flex;gap:8px;margin-top:8px}
 .mean-ops .btn{margin:0;flex:1}
+.dict-links{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.dict-links .dict-btn{flex:1 1 calc(50% - 4px);min-width:0;padding:10px 6px;text-align:center;
+  border:1px solid var(--line);border-radius:10px;background:var(--card2);color:var(--fg);
+  font-size:13px;text-decoration:none;white-space:nowrap}
+.dict-links .dict-btn:active{transform:scale(.98)}
 .code-box{width:100%;min-height:72px;margin:8px 0;padding:10px 12px;background:var(--card2);
   border:1px solid var(--line);border-radius:9px;color:var(--fg);font-size:12px;
   font-family:ui-monospace,monospace;line-height:1.5;resize:vertical;word-break:break-all;
@@ -2046,6 +2051,25 @@ function renderRef(c){
   return '<div class="note-box ref-box"><span class="nt">牛津高阶参考</span>'
        + '<span class="ref-pos">'+(POS_CN[r.pos]||r.pos||'')+'</span>'+esc(r.m)+'</div>';
 }
+// 一键查权威词典：怀疑词库释义时跳转核对，离线时不影响本地词库使用
+function renderDictLinks(word){
+  if(!word) return '';
+  var w = encodeURIComponent(word);
+  var sites = [
+    ['有道词典', 'https://www.youdao.com/result?word='+w+'&lang=en'],
+    ['海词词典', 'https://dict.cn/'+w],
+    ['金山词霸', 'https://www.iciba.com/word?w='+w],
+    ['必应词典', 'https://cn.bing.com/dict/search?q='+w]
+  ];
+  var links = '';
+  for(var i=0;i<sites.length;i++){
+    links += '<a class="dict-btn" href="'+sites[i][1]+'" target="_blank" rel="noopener noreferrer">'
+          + sites[i][0]+' ↗</a>';
+  }
+  return '<div class="note-edit"><div class="label" style="font-size:12px;margin-bottom:6px">核对释义</div>'
+    + '<div class="sub" style="margin-bottom:8px">怀疑词库写错？点开查词典对照（需联网，不影响离线背词）。</div>'
+    + '<div class="dict-links">'+links+'</div></div>';
+}
 // 例句（揭晓后显示，点英文可朗读）：词书自带真题例句优先，否则用通用例句库
 function renderExamples(word, card){
   var src = card || current;
@@ -3245,6 +3269,32 @@ function saveMeaning(){
   if(feedback) render();
   toast('释义已修正，判分也按新的来');
 }
+function exportMeaningFixes(){
+  var out = {}, n = 0;
+  for (var k in (state.overrides||{})){
+    var o = state.overrides[k];
+    // 只导出真正改过主释义的；仅加 alt 的不算词库错误
+    if (!o || !o.m || !o.origM || o.m === o.origM) continue;
+    out[k] = o.m; n++;
+  }
+  if (!n){ toast('你还没有改过主释义，没有可导出的修正'); return; }
+  var text = JSON.stringify(out, null, 2);
+  var ta = document.getElementById('fixExport');
+  if (!ta){
+    ta = document.createElement('textarea');
+    ta.id = 'fixExport';
+    ta.readOnly = true; ta.spellcheck = false;
+    // 挂在 body 而不是 wordPanel：档案面板重渲染时不会把它冲掉
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+    document.body.appendChild(ta);
+  }
+  ta.value = text;
+  ta.focus(); ta.select(); ta.setSelectionRange(0, text.length);
+  var copied = false;
+  try{ copied = document.execCommand('copy'); }catch(e){}
+  if (copied) toast('已复制 '+n+' 条修正，发给维护者即可合并进词库', 5000);
+  else manualCopyHint(ta);
+}
 function resetMeaning(){
   if(!current) return;
   var k = cardKey(current.w), c = state.cards[k], o = state.overrides[k];
@@ -3284,13 +3334,16 @@ function openWordInfo(){
     + '<div class="note" style="text-align:center;margin:0 0 14px">下次复习：'+dueText+'</div>'
     + (c.tip ? '<div class="note-box"><span class="nt">书中助记</span>'+esc(c.tip)+'</div>' : '')
     + renderRef(c)
+    + renderDictLinks(c.w)
     + '<div class="note-edit"><div class="label" style="font-size:12px;margin-bottom:6px">修正释义</div>'
     + '<div class="sub" style="margin-bottom:8px">词库写错了就在这里改。改动优先用于显示和判分，更新词库也不会覆盖。</div>'
     + '<textarea id="meanInput" placeholder="主释义（可留空用原释义）">'+esc(meanOf(c))+'</textarea>'
     + '<input id="altInput" class="mean-alt" placeholder="补充义项，用；或 / 分隔（可留空）" value="'+esc((altOf(c)||[]).join('；'))+'">'
     + '<div class="mean-ops"><button class="btn" data-action="saveMeaning">保存修正</button>'
     + (state.overrides[cardKey(c.w)] ? '<button class="btn danger" data-action="resetMeaning">恢复原释义</button>' : '')
-    + '</div></div>'
+    + '</div>'
+    + '<div class="sub" style="margin-top:8px">发现词库释义写错？可把你的修正导出给维护者合并进词库。</div>'
+    + '<button class="btn" data-action="exportMeaningFixes" style="opacity:.85">导出我的释义修正</button></div>'
     + '<div class="note-edit"><div class="label" style="font-size:12px;margin-bottom:6px">我的助记</div>'
     + '<textarea id="noteInput" placeholder="写点只属于你的记忆线索，比如词根、谐音、画面…">'+esc(c.note||'')+'</textarea>'
     + '<button class="btn" data-action="saveNote" style="margin:8px 0 14px">保存助记</button></div>'
@@ -3649,6 +3702,7 @@ document.addEventListener('click', function(e){
   }
   else if(a==='saveMeaning') saveMeaning();
   else if(a==='resetMeaning') resetMeaning();
+  else if(a==='exportMeaningFixes') exportMeaningFixes();
   else if(a==='setInputMode') setInputMode(b.dataset.mode);
   else if(a==='listenChoice') listenChoice(parseInt(b.dataset.i,10));
   else if(a==='wheel'){

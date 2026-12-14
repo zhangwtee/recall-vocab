@@ -6,6 +6,7 @@ raw/*
 !raw/official-cet4.txt
 !raw/official-cet6.txt
 !raw/sense-extra.json
+!raw/meaning-fix.json
 !raw/shanguo-core.txt
 !raw/shanguo-simple.txt
 !raw/shanguo-extra.txt
