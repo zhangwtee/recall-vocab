@@ -1,6 +1,12 @@
 // 端到端：单文件版 memo.html 在断网（DNS 全部拦截）状态下可用、能背词、进度能存。
 import { spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
+import fs from 'node:fs';
+
+// 期望数量从构建产物读取，避免加词书后测试断言过期
+global.window = {};
+eval(fs.readFileSync('books.js','utf8'));
+const BOOK_COUNT = window.WORD_BOOKS.length;
 
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const PORT = 9382;
@@ -60,7 +66,7 @@ try {
   const books = await ev(`window.WORD_BOOKS ? window.WORD_BOOKS.map(b=>b.id) : []`);
   const hasEx = await ev(`typeof window.getExamples === 'function'`);
   ck('词池已内联（>20000）', pool > 20000, pool);
-  ck('词书 26 本', books.length === 26, books.length);
+  ck('词书 '+BOOK_COUNT+' 本', books.length === BOOK_COUNT, books.length);
   ck('例句函数可用', hasEx === true, hasEx);
 
   console.log('[2] 启动遮罩是否消失、卡片是否出词');

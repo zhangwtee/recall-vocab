@@ -1766,9 +1766,14 @@ function dataSourceLabel(){
   var st = window.__memoDataStatus || {};
   if(!st.source) return '未加载';
   if(st.source==='本地缓存') return '本地缓存';
-  if(st.source.indexOf('gitee')>=0) return 'Gitee';
+  // source 是实际命中的 base URL：自定义源和 ./data 以前都会落进 GitHub 分支
+  var custom = String((state.settings&&state.settings.dataBase)||'').trim().replace(/\/+$/,'');
+  if(custom && st.source===custom) return '自定义源';
+  if(st.source==='./data') return '本地 data/';
   if(st.source.indexOf('jsdelivr')>=0) return 'CDN';
-  return 'GitHub';
+  if(st.source.indexOf('gitee')>=0) return 'Gitee';
+  if(st.source.indexOf('githubusercontent')>=0 || st.source.indexOf('github')>=0) return 'GitHub';
+  return st.source;
 }
 function seg(name, opts, val){
   return '<div class="seg" data-seg="'+name+'">'+opts.map(function(o){

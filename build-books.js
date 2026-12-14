@@ -221,6 +221,7 @@ const BOOK_DEFS = [
   { id:'cet4core',  cat:'大学', group:'四级', name:'四级核心1500词',  desc:'按使用频率精选，优先掌握高频词', from:'cet4', n:1500, mode:'freq' },
   { id:'cet4high',  cat:'大学', group:'四级', name:'四级高频700词',   desc:'真题高频词，短期提分首选', from:'cet4', n:700, mode:'freq' },
   { id:'cet4urgent',cat:'大学', group:'四级', name:'四级应急500词',   desc:'考前冲刺，只背最常考的', from:'cet4', n:500, mode:'freq' },
+  { id:'openCet4',  cat:'大学', group:'四级', name:'四级开源词表',    desc:'开源整理的四级词目，覆盖广', bare:'open-cet4.txt', mode:'freq' },
   { id:'lxy4',      cat:'大学', group:'四级', name:'刘晓艳四级核心词', desc:'《你还在背单词吗》核心词条，含书中助记与真题例句', src:'liuxiaoyan', mode:'orig' },
   // 大学 · 六级
   { id:'officialCet6',cat:'大学', group:'六级', name:'官方六级新增(2016)', desc:'教育部2016版考纲带★词目，六级比四级多出的部分', bare:'official-cet6.txt', mode:'freq' },
@@ -228,9 +229,15 @@ const BOOK_DEFS = [
   { id:'cet6core',  cat:'大学', group:'六级', name:'六级核心1500词',  desc:'按频率精选六级核心词', from:'cet6', n:1500, mode:'freq' },
   { id:'cet6high',  cat:'大学', group:'六级', name:'六级高频700词',   desc:'六级常考高频词', from:'cet6', n:700, mode:'freq' },
   { id:'cet6star',  cat:'大学', group:'六级', name:'六级星标1726词',  desc:'星标重点词，精简高效', bare:'英语六级词汇（星标，1726）.txt', mode:'freq' },
+  { id:'openCet6',  cat:'大学', group:'六级', name:'六级开源词表',    desc:'开源整理的六级词目，覆盖广', bare:'open-cet6.txt', mode:'freq' },
   // 大学 · 考研
   { id:'kaoyan',    cat:'大学', group:'考研', name:'考研大纲词汇',    desc:'考研英语大纲词汇，系统复习', file:'NPEE_Wordlist.txt', mode:'alpha' },
   { id:'kaoyancore',cat:'大学', group:'考研', name:'考研核心3000词',  desc:'真题高频核心词，优先突破', from:'kaoyan', n:3000, mode:'freq' },
+  // 考频分档词表：词目来自公开整理，释义由共享词池回填，不搬原书释义与例句。
+  { id:'sgcore',    cat:'大学', group:'考研', name:'闪过核心词2278',  desc:'考研核心考纲词，按考频优先背', bare:'shanguo-core.txt', mode:'freq' },
+  { id:'sgsimple',  cat:'大学', group:'考研', name:'闪过简单词1799',  desc:'初高中基础词，快速筛掉熟词', bare:'shanguo-simple.txt', mode:'freq' },
+  { id:'sgextra',   cat:'大学', group:'考研', name:'闪过补充词468',   desc:'近年超纲热点词，考前混眼熟', bare:'shanguo-extra.txt', mode:'freq' },
+  { id:'openky',    cat:'大学', group:'考研', name:'考研开源词表',    desc:'开源整理的考研词目，覆盖广', bare:'open-kaoyan.txt', mode:'freq' },
   // 大学 · 英专
   { id:'major',     cat:'大学', group:'英专', name:'专四专八词汇',    desc:'英语专业四八级词汇', file:'英语专业四八级词汇表.txt', mode:'alpha' },
   { id:'major8',    cat:'大学', group:'英专', name:'专八星标词汇',    desc:'专八高频星标词', file:'英语专业星标八级词汇.txt', mode:'alpha' },

@@ -6,6 +6,12 @@ raw/*
 !raw/official-cet4.txt
 !raw/official-cet6.txt
 !raw/sense-extra.json
+!raw/shanguo-core.txt
+!raw/shanguo-simple.txt
+!raw/shanguo-extra.txt
+!raw/open-cet4.txt
+!raw/open-cet6.txt
+!raw/open-kaoyan.txt
 examples/
 cet4-raw.txt
 shot*.mjs
