@@ -185,8 +185,13 @@ const SRC_PRI = {
   kaoyan:9, major:5, major8:5, toefl:5, gre:4, coca:3, 'variant-fix':2
 };
 const SRC_OF = new Map();
+// 词表解析残留：上一个词的词性行（v./a./e. 等）被当成了新词条。
+// 只拦纯词性缩写这一个键形，不动 a.m./no./mr. 这类合法缩写词。
+const POS_JUNK = new Set(['v.','a.','e.','n.','ad.','adv.','prep.','conj.','int.','pron.']);
+let skippedPosJunk = 0;
 function put(e){
   const k = e.w.toLowerCase();
+  if (POS_JUNK.has(k)){ skippedPosJunk++; return k; }
   if (TRACE) (TRACE_LOG[k] = TRACE_LOG[k] || []).push({ src:currentSrc, m:e.m||'' });
   const cur = POOL.get(k);
   const f = cocaRank.has(k) ? cocaRank.get(k) : 99999;
@@ -561,6 +566,9 @@ for (const e of POOL.values()){
 console.log('补充他义 '+altAdded+' 词（其中人工 '+altManual+' 词）');
 
 if (TRACE) fs.writeFileSync('trace-meaning.json', JSON.stringify({cands:TRACE_LOG, chosen:Object.fromEntries(SRC_OF)}));
+// 输出前统一清洗：过滤掉的伪词条、被剔除的无释义词都不能留在词书索引里
+for (const id in byId) byId[id] = byId[id].filter(w=>POOL.has(w));
+
 // 词书内的词按 COCA 词频升序排列：常用词先学。
 // the/be/and 这类超基础功能词不必背，挪到末尾；无词频的排最后按字母序兜底。
 // 刘晓艳词书按原书课次编排是它的用途所在，保留原顺序。
@@ -610,5 +618,6 @@ const out = '/* 多词书数据 · 自动生成，勿手改 */\n'
   + '  });\n'
   + '})();\n';
 fs.writeFileSync('books.js',out,'utf8');
+console.log('过滤词性标记伪词条 '+skippedPosJunk+' 次');
 console.log('\n词条池 '+poolArr.length+' 唯一词，'+books.length+' 本词书，'+cats.length+' 个分类');
 console.log('生成 books.js: '+(Buffer.byteLength(out)/1024/1024).toFixed(2)+' MB');

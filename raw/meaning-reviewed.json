@@ -1,0 +1,13 @@
+{
+  "oak": "同义改写：栎属植物、栎木与橡树指同一树种，非错误",
+  "vigorous": "同义改写：朝气蓬勃的与精力充沛的语义一致，非错误",
+  "nasty": "已确认为缺常用义，经 meaning-fix.json 补入令人讨厌的等义项",
+  "sodium": "已确认为 major 来源 OCR 错位，经 meaning-fix.json 修正为钠",
+  "creator": "已确认为 major 来源错位，经 meaning-fix.json 修正为创造者",
+  "ha": "已确认为格式损坏，经 meaning-fix.json 修正为感叹词哈",
+  "antic": "已确认为词性错误，经 meaning-fix.json 修正为形容词古怪的",
+  "herring": "已确认为 major 来源误译，经 meaning-fix.json 修正为鲱鱼",
+  "august": "已确认为缺形容词义，经 meaning-fix.json 补入威严的",
+  "welsh": "已确认为缺动词义，经 meaning-fix.json 补入赖债不还",
+  "accommodation": "已确认为主释义偏旧，经 meaning-fix.json 更新为住处膳宿"
+}

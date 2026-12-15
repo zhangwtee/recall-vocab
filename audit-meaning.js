@@ -18,6 +18,9 @@ if (!fs.existsSync(TRACE_FILE)) {
 }
 const trace = JSON.parse(fs.readFileSync(TRACE_FILE, 'utf8'));
 const cands = trace.cands || {};
+// 已人工复核过的疑似词：理由记录在 raw/meaning-reviewed.json，不再重复报告
+const REVIEW_FILE = 'raw/meaning-reviewed.json';
+const reviewed = fs.existsSync(REVIEW_FILE) ? JSON.parse(fs.readFileSync(REVIEW_FILE, 'utf8')) : {};
 // 最终生效的主释义（含人工修正），供复核时对照"怀疑的"和"当前显示的"
 const finalMean = {};
 try {
@@ -67,10 +70,11 @@ if (wordArg >= 0) {
 
 // 分析所有词：采用版本 vs 每个其他来源的汉字重合度
 const suspects = [];
-let multi = 0, single = 0, agree = 0;
+let multi = 0, single = 0, agree = 0, skippedReviewed = 0;
 for (const [w, list] of Object.entries(cands)) {
   if (!Array.isArray(list) || list.length < 2) { single++; continue; }
   multi++;
+  if (Object.prototype.hasOwnProperty.call(reviewed, w)) { skippedReviewed++; continue; }
   const chosen = chosenOf(list);
   const ch = hanzi(chosen.m);
   if (!ch.size) continue;
@@ -93,12 +97,13 @@ for (const [w, list] of Object.entries(cands)) {
 suspects.sort((a, b) => (b.lowCount - a.lowCount) || (a.avg - b.avg));
 
 if (args.includes('--json')) {
-  console.log(JSON.stringify({ total: Object.keys(cands).length, multi, single, agree, suspect: suspects.length, list: suspects }, null, 2));
+  console.log(JSON.stringify({ total: Object.keys(cands).length, multi, single, agree,
+    reviewed: Object.keys(reviewed).length, skippedReviewed, suspect: suspects.length, list: suspects }, null, 2));
   process.exit(0);
 }
 
 console.log('词条候选 ' + Object.keys(cands).length + '：多来源 ' + multi + '，单来源 ' + single +
-            '，多来源基本一致 ' + agree + '，疑似分歧 ' + suspects.length);
+            '，多来源基本一致 ' + agree + '，已复核跳过 ' + skippedReviewed + '，待复核疑似 ' + suspects.length);
 console.log('\n=== 疑似释义分歧（低重合来源 ≥2，按可疑度排序） ===');
 const LIMIT = 60;
 for (const s of suspects.slice(0, LIMIT)) {

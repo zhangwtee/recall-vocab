@@ -69,8 +69,9 @@ node build-single.js   # 生成完全离线的单文件版 memo.html
 - `raw/official-cet4.txt` / `raw/official-cet6.txt` — 官方词形表（供构建复用，随仓库提交）
 - `raw/sense-extra.json` — 人工补充的常见义项，词典漏收时使用（随仓库提交）
 - `raw/meaning-fix.json` — 人工修正的错词主释义，构建时最后覆盖（随仓库提交）
-- `audit-data.js` — 词库数据体检（可重复运行，不改动数据）
-- `audit-meaning.js` — 释义疑似错误排查（需先跑 `AUDIT_TRACE=1 node build-books.js`）
+- `raw/meaning-reviewed.json` — 已复核过的疑似词及理由，`audit-meaning.js` 不再重复报告（随仓库提交）
+- `audit-data.js` — 词库数据体检（可重复运行，不改动数据），含缩写伪词条与解析碎片检查
+- `audit-meaning.js` — 释义疑似错误排查（需先跑 `AUDIT_TRACE=1 node build-books.js`），已复核词自动跳过
 - `test-*.mjs` — 端到端测试（Edge 无头浏览器 + CDP），其中 `test-meaning-e2e.mjs` 验证词库释义与卡片显示、判分一致，`test-official.mjs` 验证官方词书可选、可出题，`test-single.mjs` 在断网（拦截全部域名解析）下验证单文件版可用且进度能存，`test-tts.mjs` 验证系统语音不出声时退回在线音频、失败提示只弹一次，`test-layout.mjs` 在 360/390/414 三种手机宽度下验证标签不折行、判定条与对比框不粘连、两个操作按钮之间留有间隙且同高、操作栏不压住底部统计，`test-improve.mjs` 验证撤销误判、手动复习、临时减量入口已移除、恢复今日计划与熟知标记、拼写模式，`test-autospeak.mjs` 验证出词自动朗读、设置开关、失败静默与首次手势补读，`test-revisit.mjs` 验证回看上一词、错义记录与分析、揭晓后拼写复盘，`test-ui.mjs` 验证例句标签位置、日历点格子看日期、遗忘曲线用真实数据定位，`test-exportfix.mjs` 验证释义修正导出只含改过主释义的词且格式可合并，`test-dictlinks.mjs` 验证单词档案的四个词典外链、安全属性、单词编码与单文件版同步
 
 ## 官方四六级大纲词（2016 修订版）
@@ -106,7 +107,9 @@ node build-single.js   # 生成完全离线的单文件版 memo.html
 
 来源优先级只能"选谁的说法"，选错时（如 major 来源 OCR 错位把 `sodium` 写成「车内」）低优先级来源的正确释义救不回来。这类确证的错词直接写进 `raw/meaning-fix.json`（格式 `{ "word": "n. 正确释义" }`），构建时最后覆盖主释义。`audit-data.js` 会校验修正已生效。
 
-**怎么发现可能的错词**：`AUDIT_TRACE=1 node build-books.js` 会记下每个词的所有候选释义；`node audit-meaning.js` 按汉字重合度找出"采用版本与多个来源明显分歧"的疑似词，按可疑度排序输出，`--word view` 看单个词的全部来源，`--json` 导出完整清单。分歧不等于错误（一词多义、详略不同都会低重合），需人工判断后再改。
+**怎么发现可能的错词**：`AUDIT_TRACE=1 node build-books.js` 会记下每个词的所有候选释义；`node audit-meaning.js` 按汉字重合度找出"采用版本与多个来源明显分歧"的疑似词，按可疑度排序输出，`--word view` 看单个词的全部来源，`--json` 导出完整清单。分歧不等于错误（oak 的"栎木/橡树"、vigorous 的"朝气蓬勃/精力充沛"都是同义改写），需人工判断后再改。人工复核过的词连同理由写进 `raw/meaning-reviewed.json`，之后审计会自动跳过，避免每次重复报告同一批。
+
+**裁决标准**：判断"常用义是否齐全"以《牛津高阶》（项目已内联 OALD8 精简数据作 `ref` 字段）为准，其次参考柯林斯、朗文的义项排序；来源优先级只决定"采用哪种说法"，不参与义项对错的判断。已确证并修正的错词包括 `sodium`（车内→钠）、`creator`、`ha`、`antic`、`herring`（鲜鱼→鲱鱼）、`nasty`、`august`、`welsh`、`accommodation`；词表解析残留的 `v.`/`a.`/`e.` 伪词条在构建时过滤，`b.c.`/`i.e.`/`mr.` 等缩写词的释义碎片已修正，审计会检查不再复发。
 
 用户发现词库释义写错，单词档案里的「核对释义」可一键跳到有道、海词、金山词霸、必应词典对照（需联网，不影响离线背词）；确认写错后可直接改（显示和判分都按新的来，更新词库不覆盖），点「导出我的释义修正」把改过的主释义复制出来发给维护者，即可合并进 `meaning-fix.json`。
 

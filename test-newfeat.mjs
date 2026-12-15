@@ -36,15 +36,23 @@ try{
     play:!!document.querySelector('.listen-play'),opts:[...document.querySelectorAll('.listen-opt')].map(b=>b.textContent.trim())})`);
   ck('听音模式不显示单词',s.word===null,s);
   ck('有播放按钮与四个选项',s.play&&s.opts.length===4,s);
-  // 选正确项
+  // 任选一项产生判定（听音模式不显示单词，且选项来自词池随机组，不能按词名找）
   await ev(`document.querySelector('[data-action="listenChoice"][data-i="0"]').click()`);await sleep(160);
   s=await ev(`({verdict:document.querySelector('.verdict')?.textContent||'',wrong:document.querySelectorAll('.listen-opt').length})`);
   ck('选完出现判定且选项消失',/对上了|接近|没对上/.test(s.verdict)&&s.wrong===0,s);
-  // 选错进错义词
+  // 读出这词的正确释义，下一轮专门挑一个不对的选项，确保记入错义词
+  const right=await ev(`(function(){var rows=[...document.querySelectorAll('.compare .line')];
+    var r=rows.find(function(x){return x.textContent.indexOf('标准')>=0});
+    return r?r.textContent.replace(/^标准/,'').trim():'';})()`);
   await ev(`document.querySelector('[data-action="confirm"]').click()`);await sleep(160);
-  await ev(`document.querySelector('[data-action="listenChoice"][data-i="0"]').click()`);await sleep(160);
-  s=await ev(`JSON.parse(localStorage.getItem('${LS}')).mistakes.length`);
-  ck('听音答错记入错义词',s>=1,s);
+  s=await ev(`(function(){var bs=[...document.querySelectorAll('.listen-opt')];
+    var wrong=bs.find(function(b){var t=b.textContent.trim().replace(/^[1-4]/,'');
+      return t && (!${JSON.stringify(right)} || ${JSON.stringify(right)}.indexOf(t)<0)});
+    if(wrong) wrong.click(); return {clicked:!!wrong,total:bs.length};})()`);
+  await sleep(160);
+  ck('找到错误选项',s.clicked===true,s);
+  const m=await ev(`JSON.parse(localStorage.getItem('${LS}')).mistakes.length`);
+  ck('听音答错记入错义词',m>=1,m);
 
   console.log('\n[2] 义项分组反馈');
   const c2={w:'bank',p:'',m:'n.银行；n.河岸',alt:['n.堤'],state:'new',stability:0,difficulty:0,reps:0,lapses:0,

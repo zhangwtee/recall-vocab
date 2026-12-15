@@ -280,6 +280,32 @@ for (const [w,m] of Object.entries(fixes)){
 }
 ok(!fixMissing.length, '修正词都在词池中', fixMissing.join(','));
 ok(!fixBad.length, '修正释义已生效（与构建产物一致）', fixBad.join(' | '));
+// 已确证的错词：除与修正表一致外，再逐词断言关键义项必须在，防止将来改表时手滑丢掉
+const VERIFY_MEANING = {
+  sodium:'钠', creator:'创造者', ha:'哈', antic:'古怪',
+  herring:'鲱', nasty:'令人讨厌', august:'威严', welsh:'赖债',
+  accommodation:'住处', 'b.c.':'公元前', 'i.e.':'即', 'mr.':'先生',
+  'mrs.':'夫人', 'miss.':'小姐', 'ms.':'女士', 'no.':'号码'
+};
+const verifyBad = [];
+for (const [w,keyword] of Object.entries(VERIFY_MEANING)){
+  const e = byW.get(w);
+  if (!e || !(e.m||'').includes(keyword)) verifyBad.push(w + ' 缺「' + keyword + '」');
+}
+ok(!verifyBad.length, '确证错词的关键义项都在', verifyBad.join(' | '));
+
+// ── 8d. 缩写解析残留 ──────────────────────────────────────
+section('8d. 缩写解析残留');
+const POS_JUNK = new Set(['v.','a.','e.','n.','ad.','adv.','prep.','conj.','int.','pron.']);
+const posJunk = [...POS_JUNK].filter(w=>byW.has(w));
+ok(!posJunk.length, '无词性标记伪词条', posJunk.join(','));
+// 合法缩写词的释义不应残留缩写展开的半截括号，如 "mister)"、"=that is)"、"abbre for"
+const fragRe = /(abbre for|=\s*[a-z]+\)|\b(mister|mistress|that is|id est)\)|缩\))/i;
+const fragBad = [];
+for (const [w,e] of byW){
+  if (/^[a-z]{1,5}\.$/i.test(w) && fragRe.test(e.m||'')) fragBad.push(w + ': ' + e.m.slice(0,40));
+}
+ok(!fragBad.length, '缩写词释义无解析碎片', fragBad.join(' | '));
 
 // ── 9. 内容抽样 ───────────────────────────────────────────
 section('9. 常见词释义抽样（供人工核对）');
